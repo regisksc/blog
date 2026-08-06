@@ -37,3 +37,6 @@ next-env.d.ts
 
 # next build artifacts
 /out/
+
+# temporary plan for next session (not part of the repo)
+/docs/consolidation.md
