@@ -102,6 +102,48 @@
   --ring:    oklch(0.50 0.17 278);
 }
 
+/* Shiki code-block token colors — resolved from site tokens via CSS vars so
+   code adapts to light/dark + the active theme hue at runtime. */
+:root {
+  --shiki-background: var(--card);
+  --shiki-foreground: var(--foreground);
+  --shiki-token-keyword: var(--primary);
+  --shiki-token-string: oklch(0.78 0.13 90);
+  --shiki-token-number: oklch(0.80 0.14 145);
+  --shiki-token-function: oklch(0.75 0.14 250);
+  --shiki-token-constant: oklch(0.82 0.14 200);
+  --shiki-token-comment: var(--muted-foreground);
+  --shiki-token-parameter: var(--foreground);
+  --shiki-token-variable: var(--foreground);
+  --shiki-token-punctuation: var(--muted-foreground);
+  --shiki-token-operator: var(--foreground);
+  --shiki-token-regexp: oklch(0.72 0.15 330);
+  --shiki-token-entity: var(--primary);
+  --shiki-token-attribute: var(--primary);
+  --shiki-token-string-expression: oklch(0.70 0.16 90);
+  --shiki-token-type: oklch(0.75 0.14 250);
+  --shiki-token-parameter: var(--foreground);
+}
+.light {
+  --shiki-background: var(--card);
+  --shiki-foreground: var(--foreground);
+  --shiki-token-keyword: var(--primary);
+  --shiki-token-string: oklch(0.50 0.14 90);
+  --shiki-token-number: oklch(0.47 0.14 145);
+  --shiki-token-function: oklch(0.45 0.14 250);
+  --shiki-token-constant: oklch(0.48 0.12 200);
+  --shiki-token-comment: var(--muted-foreground);
+  --shiki-token-parameter: var(--foreground);
+  --shiki-token-variable: var(--foreground);
+  --shiki-token-punctuation: var(--muted-foreground);
+  --shiki-token-operator: var(--foreground);
+  --shiki-token-regexp: oklch(0.52 0.13 330);
+  --shiki-token-entity: var(--primary);
+  --shiki-token-attribute: var(--primary);
+  --shiki-token-string-expression: oklch(0.50 0.14 90);
+  --shiki-token-type: oklch(0.45 0.14 250);
+}
+
 /* Tailwind utility bridge. Same names as the tokens above so
    `bg-card`, `text-muted-foreground`, etc. resolve directly. */
 @theme inline {
@@ -500,4 +542,114 @@
   );
   animation: bleed-scan 8s linear infinite;
   mix-blend-mode: multiply;
+}
+/* ── Blog reader surface ──────────────────────────────────────────────── */
+/* Prose measure ~65ch, comfortable line-height, JetBrains Mono for chrome. */
+.blog-prose {
+  font-size: 1.0625rem;            /* ~17px */
+  line-height: 1.75;
+  color: var(--foreground);
+  max-width: 65ch;
+}
+.blog-prose p {
+  margin-block: 0 1.25em;
+}
+.blog-prose h2,
+.blog-prose h3,
+.blog-prose h4 {
+  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+  font-weight: 700;
+  line-height: 1.3;
+  scroll-margin-top: 1.5rem;
+  margin-block: 2rem 0.75rem;
+}
+.blog-prose h2 { font-size: 1.35rem; }
+.blog-prose h3 { font-size: 1.125rem; }
+.blog-prose h4 { font-size: 1rem; }
+.blog-prose a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.blog-prose ul,
+.blog-prose ol {
+  margin-block: 0 1.25em;
+  padding-left: 1.5rem;
+}
+.blog-prose ul { list-style: disc; }
+.blog-prose ol { list-style: decimal; }
+.blog-prose li { margin-block: 0.25em; }
+.blog-prose blockquote {
+  border-left: 3px solid var(--primary);
+  padding-left: 1rem;
+  margin-block: 0 1.25em;
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.blog-prose hr {
+  border-color: var(--border);
+  margin-block: 2rem;
+}
+.blog-prose strong { font-weight: 700; }
+.blog-prose em { font-style: italic; }
+.blog-prose code {
+  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+  font-size: 0.875em;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+.blog-prose pre {
+  background: var(--shiki-background, var(--card));
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+  padding: 1rem 1.25rem;
+  margin-block: 0 1.5rem;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  scrollbar-width: thin;
+}
+.blog-prose pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+  display: block;
+}
+.blog-prose .heading-anchor {
+  color: var(--primary);
+  text-decoration: none;
+}
+.blog-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+.blog-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block: 0 1.5rem;
+  font-size: 0.9375rem;
+}
+.blog-prose th,
+.blog-prose td {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.blog-prose th {
+  background: var(--muted);
+  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+  font-size: 0.8125rem;
+}
+
+/* Blog terminal window chrome — reuses the win95 document-window look. */
+.blog-frame {
+  background: var(--background);
+}
+.blog-frame .win95-window {
+  box-shadow: 2px 2px 0 color-mix(in oklab, var(--primary) 35%, transparent);
 }
