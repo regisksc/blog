@@ -14,8 +14,10 @@ import { sectionAliases, type CommandResult } from "@/lib/commands/catalog"
 import { getStaticResponse } from "@/lib/commands/resolver"
 import { useFragmentExplosion } from "@/hooks/use-fragment-explosion"
 import { useEasterEggs } from "@/hooks/use-easter-eggs"
+import { BlogCommand } from "@/components/blog/blog-command"
+import type { PublishedPost } from "@/lib/blog/types"
 
-export function Portfolio() {
+export function Portfolio({ blogPosts = [] }: { blogPosts?: PublishedPost[] }) {
   const [theme, setTheme] = useState<Theme>("green")
   const [isDark, setIsDark] = useState(true)
   const [log, setLog] = useState<LogEntry[]>([])
@@ -56,9 +58,10 @@ export function Portfolio() {
 
   // Render a section as an inline output node for the history stream.
   const renderSection = useCallback((section: Section): ReactNode => {
+    if (section === "blog") return <BlogCommand posts={blogPosts} />
     const Component = SECTION_COMPONENTS[section]
     return <Component />
-  }, [])
+  }, [blogPosts])
 
   const handleCommand = useCallback((command: string): CommandResult => {
     if (isFragmentingLocked && command !== "shatter") {

@@ -6,6 +6,7 @@ export type CommandResult = { success: boolean; message?: string; node?: ReactNo
 /** Commands offered by Tab autocomplete (order = priority). */
 export const TAB_COMPLETE_COMMANDS = [
   "about", "experience", "contact", "lab",
+  "blog",
   "help", "clear", "matrix", "glitch", "dvd",
   "theme", "theme cycle", "stop", "light", "dark",
   "upside-down", "hawkins", "shatter", "reboot",
@@ -39,6 +40,10 @@ export const sectionAliases: Record<string, Section> = {
   github: "contact",
   linkedin: "contact",
   lab: "lab",
+  blog: "blog",
+  articles: "blog",
+  posts: "blog",
+  writing: "blog",
 }
 
 /**
@@ -177,6 +182,7 @@ export const gameCompanyResponses: Record<string, string> = {
 export const HELP_TEXT = [
   "about             who I am (aliases: who, bio, whoami)",
   "experience        selected work (aliases: xp, projects, portfolio, ls)",
+  "blog              read my blog (aliases: articles, posts, writing)",
   "contact           get in touch (aliases: email, reach, hire)",
   "lab               small canvas experiments",
   "theme <arg>       green | amber | rose | cyan | violet | cycle",
