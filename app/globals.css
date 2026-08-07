@@ -543,8 +543,11 @@
   animation: bleed-scan 8s linear infinite;
   mix-blend-mode: multiply;
 }
-/* ── Blog reader surface ──────────────────────────────────────────────── */
-/* Prose measure ~65ch, comfortable line-height, JetBrains Mono for chrome. */
+/* ── Blog reader surface — TUI token map ─────────────────────────────── */
+/* Prose measure ~65ch, comfortable line-height, JetBrains Mono for chrome.
+   Visible markdown markers as ornament: the renderer keeps the source
+   markers so "themed" reads as "authored". Sans body inside mono chrome is
+   the system. */
 .blog-prose {
   font-size: 1.0625rem;            /* ~17px */
   line-height: 1.75;
@@ -561,49 +564,113 @@
   font-weight: 700;
   line-height: 1.3;
   scroll-margin-top: 1.5rem;
-  margin-block: 2rem 0.75rem;
 }
-.blog-prose h2 { font-size: 1.35rem; }
-.blog-prose h3 { font-size: 1.125rem; }
-.blog-prose h4 { font-size: 1rem; }
+/* h2: mono, accent, literal `## ` prefix kept visible, +2.5rem top margin */
+.blog-prose h2 {
+  font-size: 1.2rem;
+  color: var(--primary);
+  margin-block: 2.5rem 0.75rem;
+}
+.blog-prose h2::before {
+  content: "## ";
+  opacity: 0.65;
+}
+/* h3: mono, dimmer, `### ` prefix */
+.blog-prose h3 {
+  font-size: 1.05rem;
+  color: var(--foreground);
+  opacity: 0.9;
+  margin-block: 2rem 0.5rem;
+}
+.blog-prose h3::before {
+  content: "### ";
+  color: var(--primary);
+  opacity: 0.55;
+}
+.blog-prose h4 {
+  font-size: 0.95rem;
+  color: var(--muted-foreground);
+  margin-block: 1.5rem 0.5rem;
+}
+.blog-prose h4::before {
+  content: "#### ";
+  color: var(--primary);
+  opacity: 0.4;
+}
 .blog-prose a {
   color: var(--primary);
   text-decoration: underline;
+  text-decoration-style: dotted;
   text-underline-offset: 3px;
+}
+/* hover = inverted block */
+.blog-prose a:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  text-decoration: none;
 }
 .blog-prose ul,
 .blog-prose ol {
   margin-block: 0 1.25em;
-  padding-left: 1.5rem;
+  padding-left: 1.6rem;
+  list-style: none;
 }
-.blog-prose ul { list-style: disc; }
-.blog-prose ol { list-style: decimal; }
-.blog-prose li { margin-block: 0.25em; }
+/* `- ` marker in dim accent */
+.blog-prose ul > li {
+  position: relative;
+  margin-block: 0.25em;
+}
+.blog-prose ul > li::before {
+  content: "- ";
+  position: absolute;
+  left: -1.4rem;
+  color: var(--primary);
+  opacity: 0.55;
+  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+}
+.blog-prose ol {
+  list-style: decimal;
+}
+.blog-prose ol > li {
+  margin-block: 0.25em;
+}
 .blog-prose blockquote {
   border-left: 3px solid var(--primary);
   padding-left: 1rem;
   margin-block: 0 1.25em;
   color: var(--muted-foreground);
-  font-style: italic;
 }
+.blog-prose blockquote p {
+  margin-block: 0.25em;
+}
+/* `────` rule, dim */
 .blog-prose hr {
-  border-color: var(--border);
+  border: 0;
   margin-block: 2rem;
+  text-align: center;
+  color: var(--muted-foreground);
+  opacity: 0.5;
+}
+.blog-prose hr::after {
+  content: "────";
+  letter-spacing: 0.2em;
 }
 .blog-prose strong { font-weight: 700; }
 .blog-prose em { font-style: italic; }
+/* inline code — accent-tinted bg, 1px border, zero radius */
 .blog-prose code {
   font-family: 'JetBrains Mono', 'Geist Mono', monospace;
   font-size: 0.875em;
-  background: var(--muted);
+  background: color-mix(in oklab, var(--primary) 10%, var(--card));
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 0;
   padding: 0.1em 0.35em;
 }
+/* pre — panel bg + 1px border, header row injected by CodeBlocks */
 .blog-prose pre {
   background: var(--shiki-background, var(--card));
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 0;
   overflow-x: auto;
   padding: 1rem 1.25rem;
   margin-block: 0 1.5rem;
@@ -619,13 +686,16 @@
   display: block;
 }
 .blog-prose .heading-anchor {
-  color: var(--primary);
+  color: inherit;
   text-decoration: none;
+}
+.blog-prose .heading-anchor:hover {
+  color: var(--primary);
 }
 .blog-prose img {
   max-width: 100%;
   height: auto;
-  border-radius: 6px;
+  border-radius: 0;
   border: 1px solid var(--border);
 }
 .blog-prose table {
@@ -646,10 +716,130 @@
   font-size: 0.8125rem;
 }
 
-/* Blog terminal window chrome — reuses the win95 document-window look. */
+/* Code block header row — `-- lang -- · [copy]` */
+.blog-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block: 1.5rem 0;
+  padding: 0.35rem 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.blog-code-header + pre {
+  margin-top: 0;
+}
+.blog-code-lang {
+  text-transform: lowercase;
+}
+.blog-code-copy {
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.blog-code-copy:hover {
+  color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  text-decoration: none;
+}
+
+/* ── Blog shell chrome — TUI, not retro-GUI ──────────────────────────── */
 .blog-frame {
   background: var(--background);
 }
 .blog-frame .win95-window {
   box-shadow: 2px 2px 0 color-mix(in oklab, var(--primary) 35%, transparent);
+}
+.blog-tui {
+  background: var(--background);
+}
+.blog-exit {
+  text-decoration-style: dotted;
+}
+/* Backdrop dim — index drops to ~35% luminance under the modal scrim */
+.blog-backdrop-dim {
+  filter: brightness(0.35);
+  transition: filter 160ms ease-out;
+}
+.blog-backdrop-dim .terminal-scrollbar {
+  scrollbar-color: transparent transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-backdrop-dim {
+    filter: brightness(0.4);
+    transition-duration: 1ms;
+  }
+}
+
+/* ── Modal overlay + window — TUI geometry ───────────────────────────── */
+/* 160ms opacity + a couple px; gated behind prefers-reduced-motion. */
+.blog-tui-overlay {
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+.blog-tui-overlay-show {
+  opacity: 1;
+}
+.blog-tui-window {
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 160ms ease-out,
+    transform 160ms ease-out;
+  border-color: #000 #000 #000 #000;
+  border-style: solid;
+  border-width: 1px;
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--primary) 45%, transparent),
+    0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.blog-tui-window-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-tui-overlay,
+  .blog-tui-overlay-show,
+  .blog-tui-window,
+  .blog-tui-window-show {
+    transition-duration: 1ms;
+    transform: none;
+  }
+}
+
+/* ── Man page (BLOG(1)) ──────────────────────────────────────────────── */
+.blog-man {
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.blog-man-backdrop {
+  transition: opacity 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-man-backdrop {
+    transition-duration: 1ms;
+  }
+}
+
+/* ── TUI selection + focus (blog surface only) ───────────────────────── */
+.blog-frame ::selection {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.blog-frame :focus-visible {
+  outline: 1px solid var(--primary);
+  outline-offset: 1px;
 }
