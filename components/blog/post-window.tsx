@@ -188,11 +188,11 @@ export function PostWindow() {
         aria-modal="true"
         aria-labelledby="post-window-title"
         tabIndex={-1}
-        className={`blog-tui-window flex max-h-[86vh] w-[min(100ch,92vw)] flex-col ${show ? "blog-tui-window-show" : ""}`}
+        className={`blog-tui-window flex max-h-[92vh] w-[min(112ch,94vw)] flex-col ${show ? "blog-tui-window-show" : ""}`}
         style={{ backgroundColor: titleBarColor }}
       >
         {/* Titlebar — vim-buffer style: FILENAME, not the duplicated H1 */}
-        <header className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b-2 border-black px-3 py-1 text-black">
+        <header className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-black/20 px-3 py-1 text-black">
           <h2 id="post-window-title" className="truncate font-mono text-sm font-bold">
             {post.slug}.md
           </h2>
@@ -223,7 +223,7 @@ export function PostWindow() {
         </div>
 
         {/* Inverted statusline — green bg, black mono, vim energy */}
-        <footer className="relative flex shrink-0 items-center gap-3 border-t-2 border-black bg-[var(--primary)] px-3 py-1.5 font-mono text-[11px] font-medium text-black sm:text-xs">
+        <footer className="relative flex shrink-0 items-center gap-3 border-t border-black/20 bg-[var(--primary)] px-3 py-1.5 font-mono text-[11px] font-medium text-black sm:text-xs">
           <span className="shrink-0">
             -- {String(percent).padStart(2, "0")}% --
           </span>

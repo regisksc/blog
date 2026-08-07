@@ -785,30 +785,29 @@
 }
 
 /* ── Modal overlay + window — TUI geometry ───────────────────────────── */
-/* 160ms opacity + a couple px; gated behind prefers-reduced-motion. */
+/* 200ms zoom-in (like the Itaú modal, toned down); gated by motion. */
 .blog-tui-overlay {
   opacity: 0;
-  transition: opacity 160ms ease-out;
+  transition: opacity 200ms ease-out;
 }
 .blog-tui-overlay-show {
   opacity: 1;
 }
 .blog-tui-window {
   opacity: 0;
-  transform: translateY(4px);
+  transform: scale(0.92) translateY(6px);
   transition:
-    opacity 160ms ease-out,
-    transform 160ms ease-out;
-  border-color: #000 #000 #000 #000;
-  border-style: solid;
-  border-width: 1px;
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  /* A whisper of a border — enough to say "this is a window", not a bevel. */
+  border: 1px solid color-mix(in oklab, var(--primary) 35%, var(--border));
   box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--primary) 45%, transparent),
-    0 12px 40px rgba(0, 0, 0, 0.5);
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 24px 80px rgba(0, 0, 0, 0.65);
 }
 .blog-tui-window-show {
   opacity: 1;
-  transform: translateY(0);
+  transform: scale(1) translateY(0);
 }
 @media (prefers-reduced-motion: reduce) {
   .blog-tui-overlay,
@@ -820,13 +819,15 @@
   }
 }
 
-/* ── Man page (BLOG(1)) ──────────────────────────────────────────────── */
+/* ── Man page (BLOG(1)) — same TUI language as the post modal ────────── */
 .blog-man {
-  border: 1px solid var(--border);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  border: 1px solid color-mix(in oklab, var(--primary) 35%, var(--border));
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 24px 80px rgba(0, 0, 0, 0.65);
 }
 .blog-man-backdrop {
-  transition: opacity 160ms ease-out;
+  transition: opacity 200ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   .blog-man-backdrop {

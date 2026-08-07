@@ -46,14 +46,21 @@ export function BlogShellProvider({
   const [openSlug, setOpenSlug] = useState<string | null>(null)
   const [showMan, setShowMan] = useState(false)
   const returnFocusRef = useRef<HTMLElement | null>(null)
+  const openSlugRef = useRef<string | null>(null)
 
-  // URL sync: opening pushes state; browser Back/Forward fires popstate and
-  // we mirror it (open or close). Closing via Esc/q calls history.back() so
-  // the URL reverts to the index and popstate performs the actual close.
+  // Replacement-based URL sync: the first open from the list pushes ONE entry
+  // (list → post), and any in-modal navigation (prev/next) REPLACES it, so
+  // the stack stays [list, current-post]. :q / back always lands on the list.
   const openPost = useCallback((slug: string, originEl?: HTMLElement | null) => {
     if (originEl) returnFocusRef.current = originEl
+    const fromList = openSlugRef.current === null
     setOpenSlug(slug)
-    history.pushState({ slug }, "", `/blog/${slug}`)
+    openSlugRef.current = slug
+    if (fromList) {
+      history.pushState({ slug }, "", `/blog/${slug}`)
+    } else {
+      history.replaceState({ slug }, "", `/blog/${slug}`)
+    }
   }, [])
 
   const closePost = useCallback(() => {
@@ -61,6 +68,7 @@ export function BlogShellProvider({
       history.back()
     } else {
       setOpenSlug(null)
+      openSlugRef.current = null
     }
   }, [])
 
@@ -68,6 +76,7 @@ export function BlogShellProvider({
     const onPopState = (event: PopStateEvent) => {
       const slug = (event.state as { slug?: string } | null)?.slug ?? null
       setOpenSlug(slug)
+      openSlugRef.current = slug
     }
     window.addEventListener("popstate", onPopState)
     return () => window.removeEventListener("popstate", onPopState)
