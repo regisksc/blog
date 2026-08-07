@@ -40,3 +40,4 @@ next-env.d.ts
 
 # temporary plan for next session (not part of the repo)
 /docs/consolidation.md
+/.claude/handoffs
