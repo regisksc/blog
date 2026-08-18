@@ -38,14 +38,6 @@ function BlogShellChrome({
           <span className="text-primary">❯</span>{" "}
           <span className={openSlug ? "text-muted-foreground" : "text-foreground"}>{prompt}</span>
         </p>
-        <a
-          href="/"
-          className="blog-exit shrink-0 text-xs text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary"
-          aria-label="Exit blog (back to portfolio)"
-          title="exit"
-        >
-          exit
-        </a>
       </header>
 
       {/* Scrollable body — owns the document scroll. */}
@@ -59,8 +51,18 @@ function BlogShellChrome({
 
       {/* Status bar */}
       <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 font-mono text-xs text-muted-foreground">
-        <span>
-          <span className="text-primary">$</span> regis.isroot.in/blog
+        <span className="flex min-w-0 items-center gap-3">
+          <a
+            href="/"
+            className="shrink-0 text-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary"
+            aria-label="Back to portfolio"
+            title="back to portfolio"
+          >
+            ← back to portfolio
+          </a>
+          <span className="hidden truncate sm:inline">
+            <span className="text-primary">$</span> regis.isroot.in/blog
+          </span>
         </span>
         <span className="hidden sm:inline opacity-60">/? man blog · j/k navigate</span>
         <span className="flex items-center gap-1.5">

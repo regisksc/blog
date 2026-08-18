@@ -106,10 +106,29 @@ export function PostWindow() {
         }
         return
       }
+      // Vim h/l (and arrow parity): ←/h = back (close → list), →/l = enter (open as its own page).
+      if (event.key === "h" || event.key === "ArrowLeft") {
+        event.preventDefault()
+        closePost()
+        return
+      }
+      if (event.key === "l" || event.key === "ArrowRight") {
+        event.preventDefault()
+        if (post) window.location.href = `/blog/${post.slug}`
+        return
+      }
       if (!body) return
       switch (event.key) {
-        case "j": body.scrollTop += 32; break
-        case "k": body.scrollTop -= 32; break
+        case "j":
+        case "ArrowDown":
+          event.preventDefault()
+          body.scrollTop += 32
+          break
+        case "k":
+        case "ArrowUp":
+          event.preventDefault()
+          body.scrollTop -= 32
+          break
         case " ":
           event.preventDefault()
           body.scrollTop += body.clientHeight * 0.8
@@ -268,7 +287,7 @@ export function PostWindow() {
             ↗ full page
           </a>
           <span className="flex-1" />
-          <span className="shrink-0 opacity-60">:q close</span>
+          <span className="shrink-0 opacity-60">:q / h close</span>
         </footer>
       </section>
     </div>,

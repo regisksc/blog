@@ -31,19 +31,18 @@ export function ManPage() {
 
   const keys = openSlug
     ? [
-        ["esc", ":q", "close post"],
-        ["j / k", "", "scroll down / up"],
-        ["space", "", "page down"],
+        ["esc :q h ←", "", "close / back to list"],
+        ["j / k / space / ↑↓", "", "scroll down / up / page"],
         ["gg / G", "", "top / bottom"],
         ["n / p", "", "next / previous post"],
+        ["l / o / →", "", "open full page"],
         ["c", "", "copy link"],
-        ["o", "", "open full page"],
         ["v", "", "view raw markdown"],
         ["?", "", "this help"],
       ]
     : [
-        ["j / k", "", "move selection"],
-        ["enter", "", "open post"],
+        ["j / k / ↑↓", "", "move selection"],
+        ["enter / l / →", "", "open post"],
         ["/", "", "filter posts"],
         ["t", "", "cycle tag filter"],
         ["g / G", "", "top / bottom"],
@@ -108,8 +107,16 @@ export function ManPage() {
               <span className="text-foreground/80">close post</span>
             </div>
             <div className="flex gap-6">
+              <span className="w-24 shrink-0 font-bold text-foreground">h</span>
+              <span className="text-foreground/80">back to list</span>
+            </div>
+            <div className="flex gap-6">
               <span className="w-24 shrink-0 font-bold text-foreground">n / p</span>
               <span className="text-foreground/80">next / previous post</span>
+            </div>
+            <div className="flex gap-6">
+              <span className="w-24 shrink-0 font-bold text-foreground">l / o</span>
+              <span className="text-foreground/80">open full page</span>
             </div>
             <div className="flex gap-6">
               <span className="w-24 shrink-0 font-bold text-foreground">c</span>
@@ -118,10 +125,6 @@ export function ManPage() {
             <div className="flex gap-6">
               <span className="w-24 shrink-0 font-bold text-foreground">v</span>
               <span className="text-foreground/80">view raw markdown</span>
-            </div>
-            <div className="flex gap-6">
-              <span className="w-24 shrink-0 font-bold text-foreground">o</span>
-              <span className="text-foreground/80">open full page</span>
             </div>
           </div>
 

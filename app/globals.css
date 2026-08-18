@@ -759,6 +759,24 @@
 /* ── Blog shell chrome — TUI, not retro-GUI ──────────────────────────── */
 .blog-frame {
   background: var(--background);
+  /* Page-enter transition (↔ portfolio). Full page load = plays on mount.
+     Reuses the modal zoom/motion family; gated by reduced motion. */
+  animation: blog-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes blog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-frame {
+    animation: none;
+  }
 }
 .blog-frame .win95-window {
   box-shadow: 2px 2px 0 color-mix(in oklab, var(--primary) 35%, transparent);
@@ -768,6 +786,43 @@
 }
 .blog-exit {
   text-decoration-style: dotted;
+}
+/* Index row teasers — slide-reveal on selection (j/k + hover/focus).
+   grid-template-rows 0fr↔1fr collapses/expands, the inner text slides up.
+   Only the active row animates; no layout thrash across the list. */
+.blog-row-teaser {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.blog-row-teaser-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.blog-row-teaser-inner > span {
+  display: block;
+  transform: translateY(-4px);
+  opacity: 0;
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 200ms ease-out;
+}
+.blog-row:hover .blog-row-teaser,
+.blog-row:focus-within .blog-row-teaser,
+.blog-row-teaser-open {
+  grid-template-rows: 1fr;
+}
+.blog-row:hover .blog-row-teaser-inner > span,
+.blog-row:focus-within .blog-row-teaser-inner > span,
+.blog-row-teaser-open .blog-row-teaser-inner > span {
+  transform: translateY(0);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-row-teaser,
+  .blog-row-teaser-inner > span {
+    transition-duration: 1ms;
+  }
 }
 /* Backdrop dim — index drops to ~35% luminance under the modal scrim */
 .blog-backdrop-dim {

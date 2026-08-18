@@ -83,10 +83,10 @@ export function PostIndex() {
         return
       }
       if (inInput || filtered.length === 0) return
-      if (event.key === "j") {
+      if (event.key === "j" || event.key === "ArrowDown") {
         event.preventDefault()
         setSelected((s) => Math.min(s + 1, filtered.length - 1))
-      } else if (event.key === "k") {
+      } else if (event.key === "k" || event.key === "ArrowUp") {
         event.preventDefault()
         setSelected((s) => Math.max(s - 1, 0))
       } else if (event.key === "g" && event.shiftKey === false) {
@@ -95,10 +95,13 @@ export function PostIndex() {
       } else if (event.key === "G") {
         event.preventDefault()
         setSelected(filtered.length - 1)
-      } else if (event.key === "Enter") {
+      } else if (event.key === "Enter" || event.key === "l" || event.key === "ArrowRight") {
         event.preventDefault()
         const post = filtered[selected]
         if (post) openPost(post.slug, listRef.current?.querySelectorAll("a")[selected] as HTMLElement | null)
+      } else if (event.key === "ArrowLeft") {
+        // `h` is a no-op on the list; keep ← inert too.
+        event.preventDefault()
       }
     }
     window.addEventListener("keydown", onKey)
@@ -191,28 +194,43 @@ export function PostIndex() {
             const isSelected = index === selected
             const marker = isRead(post.slug) ? "" : " +"
             return (
-              <li key={post.slug}>
+              <li
+                key={post.slug}
+                className={`blog-row transition-colors ${
+                  isSelected
+                    ? "bg-primary text-primary-foreground"
+                    : "text-foreground hover:bg-primary hover:text-primary-foreground"
+                }`}
+              >
                 <a
                   href={`/blog/${post.slug}`}
                   onClick={(e) => handleRowClick(e, post)}
+                  onFocus={() => setSelected(index)}
                   aria-current={isSelected ? "true" : undefined}
-                  className={`flex w-full items-baseline gap-4 px-3 py-2.5 text-left font-mono transition-colors ${
-                    isSelected ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-primary hover:text-primary-foreground"
-                  } focus:outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary`}
+                  className="block w-full px-3 py-2.5 text-left font-mono focus:outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary"
                 >
-                  <span className="w-4 shrink-0" aria-hidden>{isSelected ? ">" : " "}</span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block truncate text-sm">
-                      {post.slug}.md{marker}
+                  <span className="flex items-baseline gap-4">
+                    <span className="w-4 shrink-0" aria-hidden>{isSelected ? ">" : " "}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">
+                        {post.slug}.md{marker}
+                      </span>
+                    </span>
+                    <span className="hidden shrink-0 text-xs opacity-70 sm:flex">
+                      {post.tags.slice(0, 3).map((tag) => `#${tag}`).join(" ")}
+                    </span>
+                    <span className="hidden shrink-0 text-xs opacity-70 sm:inline">
+                      {formatDate(post.publishedAt ?? post.updatedAt)}
+                    </span>
+                    <span className="shrink-0 text-xs opacity-70">{post.readingTime}m</span>
+                  </span>
+                  <span className={`blog-row-teaser ${isSelected ? "blog-row-teaser-open" : ""}`}>
+                    <span className="blog-row-teaser-inner">
+                      <span className="pl-8 pr-8 pt-1 text-xs leading-snug opacity-80">
+                        {post.excerpt}
+                      </span>
                     </span>
                   </span>
-                  <span className="hidden shrink-0 text-xs opacity-70 sm:flex">
-                    {post.tags.slice(0, 3).map((tag) => `#${tag}`).join(" ")}
-                  </span>
-                  <span className="hidden shrink-0 text-xs opacity-70 sm:inline">
-                    {formatDate(post.publishedAt ?? post.updatedAt)}
-                  </span>
-                  <span className="shrink-0 text-xs opacity-70">{post.readingTime}m</span>
                 </a>
               </li>
             )
