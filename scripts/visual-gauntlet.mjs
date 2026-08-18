@@ -117,22 +117,26 @@ const PROBE = `
   out.url = location.href;
   out.viewport = { w: innerWidth, h: innerHeight };
 
-  // ─── Color parsing: works on any CSS color via temporary element ─────
-  // getComputedStyle normalises every color to rgb()/rgba() regardless of
-  // input format (oklch, lab, hex, etc.)
+  // ─── Color parsing: resolve any CSS color to sRGB via a 1px canvas ──
+  // getComputedStyle returns lab()/oklch() (not rgb()) for modern CSS colors,
+  // so regex-parsing the string is fragile. Drawing a 1px fill and reading
+  // back the pixel always yields the true sRGB value for ANY color syntax.
   function colorLightness(c) {
     if (!c) return null;
     if (c === 'transparent' || c === 'rgba(0, 0, 0, 0)') return null;
-    const probe = document.createElement('span');
-    probe.style.color = c;
-    probe.style.position = 'absolute';
-    probe.style.visibility = 'hidden';
-    document.body.appendChild(probe);
-    const rgb = getComputedStyle(probe).color;
-    document.body.removeChild(probe);
-    const m = rgb.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/);
-    if (!m) return null;
-    return (Number(m[1]) + Number(m[2]) + Number(m[3])) / 3;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      const d = ctx.getImageData(0, 0, 1, 1).data;
+      return (d[0] + d[1] + d[2]) / 3;
+    } catch {
+      return null;
+    }
   }
   const bg = getComputedStyle(document.body).backgroundColor;
   const fg = getComputedStyle(document.body).color;
