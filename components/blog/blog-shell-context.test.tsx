@@ -8,6 +8,10 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }))
 
+vi.mock("@/hooks/use-reduced-motion", () => ({
+  useReducedMotion: () => false,
+}))
+
 import { BlogShellProvider, useBlogShell } from "./blog-shell-context"
 
 function makePost(slug: string): PublishedSummary {

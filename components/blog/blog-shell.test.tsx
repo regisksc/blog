@@ -202,4 +202,76 @@ describe("BlogShell mode switch", () => {
     expect(navigationMocks.push).not.toHaveBeenCalled()
     expect(navigationMocks.replace).not.toHaveBeenCalled()
   })
+
+  it("supports text zoom via keyboard shortcuts and footer buttons", () => {
+    navigationMocks.segments = []
+    const { container } = render(
+      <BlogShell posts={[samplePost]}>
+        <div />
+      </BlogShell>
+    )
+
+    const frame = container.querySelector("[data-blog-frame]") as HTMLElement
+    expect(frame.style.getPropertyValue("--blog-zoom")).toBe("1")
+
+    fireEvent.keyDown(window, { key: "+" })
+    expect(frame.style.getPropertyValue("--blog-zoom")).toBe("1.1")
+    expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("110%")
+
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }))
+    expect(frame.style.getPropertyValue("--blog-zoom")).toBe("1.2")
+
+    fireEvent.keyDown(window, { key: "-" })
+    expect(frame.style.getPropertyValue("--blog-zoom")).toBe("1.1")
+
+    fireEvent.keyDown(window, { key: "0" })
+    expect(frame.style.getPropertyValue("--blog-zoom")).toBe("1")
+    expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("100%")
+  })
+
+  it("opens the :command bar and runs zoom, theme, open, and error commands", () => {
+    navigationMocks.segments = []
+    const { container } = render(
+      <BlogShell posts={[samplePost]}>
+        <div />
+      </BlogShell>
+    )
+
+    const frame = container.querySelector("[data-blog-frame]") as HTMLElement
+    fireEvent.keyDown(window, { key: ":" })
+    const input = screen.getByLabelText("Blog command")
+    expect(input).toBeInTheDocument()
+
+    // :zoom 120
+    fireEvent.change(input, { target: { value: "zoom 120" } })
+    fireEvent.submit(input.closest("form")!)
+    expect(frame.style.getPropertyValue("--blog-zoom")).toBe("1.2")
+    expect(screen.queryByLabelText("Blog command")).toBeNull()
+
+    // :theme amber + :light
+    fireEvent.keyDown(window, { key: ":" })
+    const themeInput = screen.getByLabelText("Blog command")
+    fireEvent.change(themeInput, { target: { value: "theme amber" } })
+    fireEvent.submit(themeInput.closest("form")!)
+    expect(document.documentElement.classList.contains("theme-amber")).toBe(true)
+
+    fireEvent.keyDown(window, { key: ":" })
+    const modeInput = screen.getByLabelText("Blog command")
+    fireEvent.change(modeInput, { target: { value: "light" } })
+    fireEvent.submit(modeInput.closest("form")!)
+    expect(document.documentElement.classList.contains("light")).toBe(true)
+
+    // Unknown command keeps the bar open and shows an error
+    fireEvent.keyDown(window, { key: ":" })
+    const badInput = screen.getByLabelText("Blog command")
+    fireEvent.change(badInput, { target: { value: "boguscmd" } })
+    fireEvent.submit(badInput.closest("form")!)
+    expect(screen.getByLabelText("Blog command")).toBeInTheDocument()
+    expect(screen.getByText(/unknown command: boguscmd/)).toBeInTheDocument()
+
+    // :open hello-blog navigates to /blog/hello-blog/
+    fireEvent.change(badInput, { target: { value: "open hello-blog" } })
+    fireEvent.submit(badInput.closest("form")!)
+    expect(navigationMocks.push).toHaveBeenCalledWith("/blog/hello-blog/", { scroll: false })
+  })
 })
