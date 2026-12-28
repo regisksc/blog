@@ -5,6 +5,7 @@ import { ArrowUpRight, Check, Copy, Linkedin } from "lucide-react"
 import { siGithub, siWhatsapp, type SimpleIcon as SimpleIconType } from "simple-icons"
 
 import { SimpleIcon } from "@/components/ui/simple-icon"
+import { SITE_PROFILES } from "@/lib/site"
 
 interface LinkItem {
   label: string
@@ -17,8 +18,8 @@ interface LinkItem {
 const whatsappMessage = "Hi Regis, I came across your portfolio and I'd like to learn more about your services."
 
 const links: LinkItem[] = [
-  { label: "GitHub", href: "https://github.com/regisksc", handle: "@regisksc", icon: siGithub },
-  { label: "LinkedIn", href: "https://linkedin.com/in/regis-kian", handle: "/in/regis-kian", isLinkedin: true },
+  { label: "GitHub", href: SITE_PROFILES.github, handle: "@regisksc", icon: siGithub },
+  { label: "LinkedIn", href: SITE_PROFILES.linkedin, handle: "/in/regis-kian", isLinkedin: true },
   { label: "WhatsApp", href: `https://wa.me/5531996389965?text=${encodeURIComponent(whatsappMessage)}`, handle: "+55 31 99638-9965", icon: siWhatsapp },
 ]
 
