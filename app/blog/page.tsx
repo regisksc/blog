@@ -1,10 +1,40 @@
 import type { Metadata } from "next"
 import { PostIndex } from "@/components/blog/post-index"
+import {
+  BLOG_DESCRIPTION,
+  BLOG_TITLE,
+  DEFAULT_OG_IMAGE_PATH,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
+  SITE_NAME,
+  buildAlternates,
+} from "@/lib/site"
 
 export const metadata: Metadata = {
-  title: "Blog — Regis Kian",
-  description:
-    "A changelog of what I'm learning: mobile engineering, offline-first architecture, and the occasional meta note.",
+  title: BLOG_TITLE,
+  description: BLOG_DESCRIPTION,
+  alternates: buildAlternates({ canonical: "/blog" }),
+  openGraph: {
+    type: "website",
+    url: "/blog",
+    siteName: SITE_NAME,
+    title: BLOG_TITLE,
+    description: BLOG_DESCRIPTION,
+    images: [
+      {
+        url: DEFAULT_OG_IMAGE_PATH,
+        width: OG_IMAGE_WIDTH,
+        height: OG_IMAGE_HEIGHT,
+        alt: BLOG_TITLE,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: BLOG_TITLE,
+    description: BLOG_DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE_PATH],
+  },
 }
 
 export default async function BlogIndexPage() {
