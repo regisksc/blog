@@ -74,6 +74,20 @@ describe("renderMarkdown", () => {
   )
 
   it(
+    "adds noreferrer and noopener rel tokens to protocol-relative links",
+    async () => {
+      const { html } = await renderMarkdown("[proto](//example.com/path)")
+      expect(html).toContain('href="//example.com/path"')
+      const relMatch = html.match(/rel="([^"]*)"/)
+      expect(relMatch).not.toBeNull()
+      const tokens = relMatch![1].split(/\s+/)
+      expect(tokens).toContain("noreferrer")
+      expect(tokens).toContain("noopener")
+    },
+    SHIKI_TIMEOUT
+  )
+
+  it(
     "strips unsafe link schemes",
     async () => {
       const { html } = await renderMarkdown(
