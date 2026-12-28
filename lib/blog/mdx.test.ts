@@ -108,6 +108,68 @@ describe("compilePost", () => {
   )
 
   it(
+    "adds noreferrer and noopener rel tokens to http and https links",
+    async () => {
+      for (const format of ["md", "mdx"] as const) {
+        const { Content } = await compilePost("[ext](https://example.com)", format)
+        const html = renderToStaticMarkup(createElement(Content))
+        const relMatch = html.match(/rel="([^"]*)"/)
+        expect(relMatch).not.toBeNull()
+        const tokens = relMatch![1].split(/\s+/)
+        expect(tokens).toContain("noreferrer")
+        expect(tokens).toContain("noopener")
+      }
+    },
+    SHIKI_TIMEOUT
+  )
+
+  it(
+    "preserves relative, anchor, and mailto link hrefs",
+    async () => {
+      const { Content } = await compilePost(
+        "[rel](/blog/hello-blog) [anchor](#section) [mail](mailto:test@example.com)",
+        "md"
+      )
+      const html = renderToStaticMarkup(createElement(Content))
+      expect(html).toContain('href="/blog/hello-blog"')
+      expect(html).toContain('href="#section"')
+      expect(html).toContain('href="mailto:test@example.com"')
+    },
+    SHIKI_TIMEOUT
+  )
+
+  it(
+    "adds noreferrer and noopener rel tokens to protocol-relative links",
+    async () => {
+      const { Content } = await compilePost("[proto](//example.com/path)", "md")
+      const html = renderToStaticMarkup(createElement(Content))
+      expect(html).toContain('href="//example.com/path"')
+      const relMatch = html.match(/rel="([^"]*)"/)
+      expect(relMatch).not.toBeNull()
+      const tokens = relMatch![1].split(/\s+/)
+      expect(tokens).toContain("noreferrer")
+      expect(tokens).toContain("noopener")
+    },
+    SHIKI_TIMEOUT
+  )
+
+  it(
+    "strips unsafe link schemes",
+    async () => {
+      const { Content } = await compilePost(
+        "[xss](javascript:alert(1)) [data](data:text/html,hi) [mixed](  JaVaScRiPt:alert(1))",
+        "mdx"
+      )
+      const html = renderToStaticMarkup(createElement(Content))
+      expect(html).not.toContain("href=")
+      expect(html).toContain(">xss</a>")
+      expect(html).toContain(">data</a>")
+      expect(html).toContain(">mixed</a>")
+    },
+    SHIKI_TIMEOUT
+  )
+
+  it(
     "caches compiled results per format and source",
     async () => {
       const first = await compilePost("## Cached\n\nhello", "md")
