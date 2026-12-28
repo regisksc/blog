@@ -102,6 +102,68 @@ const remarkMermaid: Plugin = () => {
   }
 }
 
+const SAFE_REL_TOKENS = ["noreferrer", "noopener"] as const
+
+function normalizeHref(href: string): string {
+  let out = ""
+  for (let i = 0; i < href.length; i++) {
+    const code = href.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f || /\s/.test(href[i])) continue
+    out += href[i]
+  }
+  return out.toLowerCase()
+}
+
+function addSafeRel(properties: Record<string, unknown>) {
+  const existing: unknown = properties.rel
+  const tokens = Array.isArray(existing)
+    ? existing.map(String)
+    : typeof existing === "string"
+      ? existing.split(/\s+/).filter(Boolean)
+      : []
+  properties.rel = [...new Set([...tokens, ...SAFE_REL_TOKENS])]
+}
+
+/**
+ * Hardens anchor hrefs before serialization: allows relative links and mailto,
+ * adds noreferrer/noopener on http(s) and protocol-relative links, and strips
+ * any other scheme (such as javascript:, data:, or vbscript:).
+ */
+const rehypeSafeLinks: Plugin<[], Root> = () => {
+  return (tree) => {
+    visit(tree, "element", (node) => {
+      if (node.tagName !== "a" || !node.properties) return
+      const href = node.properties.href
+      if (typeof href !== "string") return
+
+      const normalized = normalizeHref(href)
+      if (normalized.startsWith("//")) {
+        addSafeRel(node.properties)
+        return
+      }
+      const isRelative =
+        normalized.startsWith("/") ||
+        normalized.startsWith("#") ||
+        normalized.startsWith("./") ||
+        normalized.startsWith("../")
+      if (isRelative) return
+
+      const schemeMatch = /^([a-z][a-z0-9+.-]*):/.exec(normalized)
+      if (!schemeMatch) return
+
+      const scheme = schemeMatch[1]
+      if (scheme === "mailto") return
+
+      if (scheme === "http" || scheme === "https") {
+        addSafeRel(node.properties)
+        return
+      }
+
+      delete node.properties.href
+    })
+  }
+}
+
 export type PostFormat = "md" | "mdx"
 
 export interface CompiledPost {
@@ -139,6 +201,7 @@ export function compilePost(
             },
           },
         ],
+        rehypeSafeLinks,
       ],
     })
 
