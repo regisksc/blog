@@ -4,12 +4,40 @@ import { useCallback, useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import { useBlogShell } from "./blog-shell-context"
 
+const INDEX_KEYS = [
+  ["j / k / ↑↓", "move selection"],
+  ["enter / l / →", "open post"],
+  ["/", "filter posts"],
+  ["t", "cycle tag filter"],
+  ["g / G", "top / bottom"],
+  ["?", "this help"],
+] as const
+
+const POST_KEYS = [
+  ["esc / q / h / ←", "close / back to list"],
+  ["j / k / space", "scroll down / up / page"],
+  ["gg / G", "top / bottom"],
+  ["n / p", "next / previous post"],
+  ["l / o / →", "open full reader page"],
+  ["c", "copy link"],
+  ["v", "view raw source"],
+] as const
+
+const COMMAND_KEYS = [
+  ["+ / - / 0", "zoom in / out / reset"],
+  [":", "open command bar"],
+  [":zoom <85–135>", "set exact text zoom"],
+  [":theme <name>", "green | amber | rose | cyan | violet"],
+  [":light / :dark", "switch color mode"],
+  [":open <slug>", "jump to a post"],
+  [":home / :q", "portfolio / close"],
+] as const
+
 /**
- * `?` help overlay styled as a man page — BLOG(1). The delight centerpiece:
- * NAME / SYNOPSIS / KEYS, rendered like `man` output. Esc or q closes.
+ * `?` help overlay styled as a man page — BLOG(1). Esc or q closes.
  */
 export function ManPage() {
-  const { closeMan, openSlug } = useBlogShell()
+  const { closeMan } = useBlogShell()
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
@@ -29,26 +57,6 @@ export function ManPage() {
     [closeMan]
   )
 
-  const keys = openSlug
-    ? [
-        ["esc :q h ←", "", "close / back to list"],
-        ["j / k / space / ↑↓", "", "scroll down / up / page"],
-        ["gg / G", "", "top / bottom"],
-        ["n / p", "", "next / previous post"],
-        ["l / o / →", "", "open full page"],
-        ["c", "", "copy link"],
-        ["v", "", "view raw markdown"],
-        ["?", "", "this help"],
-      ]
-    : [
-        ["j / k / ↑↓", "", "move selection"],
-        ["enter / l / →", "", "open post"],
-        ["/", "", "filter posts"],
-        ["t", "", "cycle tag filter"],
-        ["g / G", "", "top / bottom"],
-        ["?", "", "this help"],
-      ]
-
   return createPortal(
     <div
       className="blog-man-backdrop fixed inset-0 z-[10200] flex items-center justify-center bg-black/60 p-2 sm:p-6"
@@ -59,7 +67,7 @@ export function ManPage() {
         role="dialog"
         aria-modal="true"
         aria-label="BLOG(1) manual page"
-        className="blog-man flex h-[min(80vh,520px)] w-[min(100ch,92vw)] flex-col bg-background"
+        className="blog-man flex h-[min(80vh,540px)] w-[min(100ch,92vw)] flex-col bg-background"
       >
         <header className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-border bg-primary px-3 font-mono text-xs font-bold text-black">
           <span>BLOG(1)  User Manuals  BLOG(1)</span>
@@ -83,18 +91,18 @@ export function ManPage() {
 
           <h2 className="mt-5 text-base font-bold text-primary">SYNOPSIS</h2>
           <p className="pl-6 text-foreground">
-            /blog <span className="text-muted-foreground"># open the index</span>
+            /blog/ <span className="text-muted-foreground"># index</span>
             <br />
-            /blog/&lt;slug&gt; <span className="text-muted-foreground"># a single post</span>
+            /blog/&lt;slug&gt;/ <span className="text-muted-foreground"># modal post view</span>
             <br />
-            ? <span className="text-muted-foreground"># this manual</span>
+            /blog/&lt;slug&gt;/read/ <span className="text-muted-foreground"># full reader</span>
           </p>
 
           <h2 className="mt-5 text-base font-bold text-primary">KEYS — INDEX</h2>
           <div className="pl-6">
-            {keys.map(([k, , desc]) => (
+            {INDEX_KEYS.map(([k, desc]) => (
               <div key={k} className="flex gap-6">
-                <span className="w-24 shrink-0 font-bold text-foreground">{k}</span>
+                <span className="w-36 shrink-0 font-bold text-foreground">{k}</span>
                 <span className="text-foreground/80">{desc}</span>
               </div>
             ))}
@@ -102,41 +110,23 @@ export function ManPage() {
 
           <h2 className="mt-5 text-base font-bold text-primary">KEYS — POST</h2>
           <div className="pl-6">
-            <div className="flex gap-6">
-              <span className="w-24 shrink-0 font-bold text-foreground">esc / :q</span>
-              <span className="text-foreground/80">close post</span>
-            </div>
-            <div className="flex gap-6">
-              <span className="w-24 shrink-0 font-bold text-foreground">h</span>
-              <span className="text-foreground/80">back to list</span>
-            </div>
-            <div className="flex gap-6">
-              <span className="w-24 shrink-0 font-bold text-foreground">n / p</span>
-              <span className="text-foreground/80">next / previous post</span>
-            </div>
-            <div className="flex gap-6">
-              <span className="w-24 shrink-0 font-bold text-foreground">l / o</span>
-              <span className="text-foreground/80">open full page</span>
-            </div>
-            <div className="flex gap-6">
-              <span className="w-24 shrink-0 font-bold text-foreground">c</span>
-              <span className="text-foreground/80">copy link</span>
-            </div>
-            <div className="flex gap-6">
-              <span className="w-24 shrink-0 font-bold text-foreground">v</span>
-              <span className="text-foreground/80">view raw markdown</span>
-            </div>
+            {POST_KEYS.map(([k, desc]) => (
+              <div key={k} className="flex gap-6">
+                <span className="w-36 shrink-0 font-bold text-foreground">{k}</span>
+                <span className="text-foreground/80">{desc}</span>
+              </div>
+            ))}
           </div>
 
-          <h2 className="mt-5 text-base font-bold text-primary">ENVIRONMENT</h2>
-          <p className="pl-6 text-foreground/80">
-            content is markdown + yaml frontmatter, git-stored, rendered at build time.
-          </p>
-
-          <h2 className="mt-5 text-base font-bold text-primary">BUGS</h2>
-          <p className="pl-6 text-foreground/80">
-            none known. pull requests welcome.
-          </p>
+          <h2 className="mt-5 text-base font-bold text-primary">ZOOM &amp; COMMANDS</h2>
+          <div className="pl-6">
+            {COMMAND_KEYS.map(([k, desc]) => (
+              <div key={k} className="flex gap-6">
+                <span className="w-36 shrink-0 font-bold text-foreground">{k}</span>
+                <span className="text-foreground/80">{desc}</span>
+              </div>
+            ))}
+          </div>
 
           <p className="mt-6 text-center text-muted-foreground">Regis Kian · 2026</p>
         </div>
