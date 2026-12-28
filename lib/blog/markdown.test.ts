@@ -46,4 +46,44 @@ describe("renderMarkdown", () => {
     },
     SHIKI_TIMEOUT
   )
+
+  it(
+    "adds noreferrer and noopener rel tokens to http and https links",
+    async () => {
+      const { html } = await renderMarkdown("[ext](https://example.com)")
+      const relMatch = html.match(/rel="([^"]*)"/)
+      expect(relMatch).not.toBeNull()
+      const tokens = relMatch![1].split(/\s+/)
+      expect(tokens).toContain("noreferrer")
+      expect(tokens).toContain("noopener")
+    },
+    SHIKI_TIMEOUT
+  )
+
+  it(
+    "preserves relative, anchor, and mailto link hrefs",
+    async () => {
+      const { html } = await renderMarkdown(
+        "[rel](/blog/hello-blog) [anchor](#section) [mail](mailto:test@example.com)"
+      )
+      expect(html).toContain('href="/blog/hello-blog"')
+      expect(html).toContain('href="#section"')
+      expect(html).toContain('href="mailto:test@example.com"')
+    },
+    SHIKI_TIMEOUT
+  )
+
+  it(
+    "strips unsafe link schemes",
+    async () => {
+      const { html } = await renderMarkdown(
+        "[xss](javascript:alert(1)) [data](data:text/html,hi) [mixed](  JaVaScRiPt:alert(1))"
+      )
+      expect(html).not.toContain("href=")
+      expect(html).toContain(">xss</a>")
+      expect(html).toContain(">data</a>")
+      expect(html).toContain(">mixed</a>")
+    },
+    SHIKI_TIMEOUT
+  )
 })
