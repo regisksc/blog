@@ -665,12 +665,14 @@
   border: 1px solid var(--border);
   border-radius: 0;
   padding: 0.1em 0.35em;
+  overflow-wrap: anywhere;
 }
 /* pre — panel bg + 1px border, header row injected by CodeBlocks */
 .blog-prose pre {
   background: var(--shiki-background, var(--card));
   border: 1px solid var(--border);
   border-radius: 0;
+  max-width: 100%;
   overflow-x: auto;
   padding: 1rem 1.25rem;
   margin-block: 0 1.5rem;
@@ -684,6 +686,7 @@
   padding: 0;
   font-size: inherit;
   display: block;
+  overflow-wrap: normal;
 }
 .blog-prose .heading-anchor {
   color: inherit;
@@ -898,4 +901,294 @@
 .blog-frame :focus-visible {
   outline: 1px solid var(--primary);
   outline-offset: 1px;
+}
+
+/* ── MDX post components: Callout, Sidenote, Diagram, Demos ──────────── */
+.blog-prose {
+  counter-reset: blog-sidenote;
+}
+
+/* Callout — terminal panel, zero client JS */
+.blog-callout {
+  --callout-accent: var(--muted-foreground);
+  margin-block: 1.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--callout-accent);
+  border-radius: 0;
+}
+.blog-callout[data-callout-type="tip"] {
+  --callout-accent: var(--primary);
+}
+.blog-callout[data-callout-type="warn"] {
+  --callout-accent: oklch(0.80 0.16 70);
+}
+.light .blog-callout[data-callout-type="warn"] {
+  --callout-accent: oklch(0.56 0.15 70);
+}
+.blog-callout[data-callout-type="danger"] {
+  --callout-accent: var(--destructive);
+}
+.blog-callout-label {
+  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--callout-accent);
+  margin-block: 0 0.45rem;
+}
+.blog-callout-title {
+  color: var(--foreground);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.blog-callout-body > :first-child {
+  margin-top: 0;
+}
+.blog-callout-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* Sidenote — pure-CSS Tufte layout with CSS counter numbering */
+.blog-sidenote {
+  counter-increment: blog-sidenote;
+}
+.blog-sidenote-toggle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.blog-sidenote-label {
+  cursor: pointer;
+  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+  color: var(--primary);
+  vertical-align: super;
+  font-size: 0.72em;
+  line-height: 0;
+  margin-left: 0.1em;
+  padding: 0 0.15em;
+}
+.blog-sidenote-label::after {
+  content: counter(blog-sidenote);
+}
+.blog-sidenote-label:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.blog-sidenote-toggle:focus-visible + .blog-sidenote-label {
+  outline: 1px solid var(--primary);
+  outline-offset: 1px;
+}
+.blog-sidenote-body {
+  display: none;
+  margin: 0.65rem 0 0.9rem;
+  padding: 0.6rem 0.85rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--primary);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.blog-sidenote-body::before {
+  content: counter(blog-sidenote) ". ";
+  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+  font-weight: 700;
+  color: var(--primary);
+}
+.blog-sidenote-toggle:checked ~ .blog-sidenote-body {
+  display: block;
+}
+/* Right-gutter placement when viewport fits prose + margin note inside both
+   /read (max-w-4xl) and PostWindow modal (min(112ch, 94vw)) without clipping. */
+@media (min-width: 72rem) {
+  .blog-sidenote-toggle {
+    display: none;
+  }
+  .blog-sidenote-label {
+    cursor: default;
+    pointer-events: none;
+  }
+  .blog-sidenote-body {
+    float: right;
+    clear: right;
+    display: block;
+    width: 11rem;
+    margin: 0.15rem -12.25rem 0.9rem 0;
+    padding: 0 0 0 0.65rem;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid var(--border);
+    font-size: 0.78rem;
+    line-height: 1.55;
+  }
+}
+
+/* Diagram — Mermaid SVG or fallback <pre> source */
+.blog-diagram {
+  margin-block: 1.5rem;
+}
+.blog-diagram-header {
+  padding: 0.35rem 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  text-transform: lowercase;
+}
+.blog-diagram-header::before {
+  content: "-- ";
+}
+.blog-diagram-header::after {
+  content: " --";
+}
+.blog-diagram-source {
+  margin-block: 0;
+}
+.blog-diagram-svg {
+  overflow-x: auto;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.blog-diagram-svg svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+.blog-diagram-error {
+  margin-block: 0.45rem 0;
+  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--destructive);
+}
+
+/* Interactive MDX demos */
+.blog-demo {
+  margin-block: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  font-family: 'JetBrains Mono', 'Geist Mono', monospace;
+  font-size: 0.8125rem;
+}
+.blog-demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.blog-demo-status[data-online="true"] {
+  color: var(--primary);
+}
+.blog-demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+.blog-demo-btn {
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 0.75rem;
+  padding: 0.35rem 0.65rem;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.blog-demo-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.blog-demo-btn:focus-visible {
+  outline: 1px solid var(--primary);
+  outline-offset: 2px;
+}
+.blog-demo-btn[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.blog-demo-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.blog-demo-panels {
+  display: grid;
+  gap: 0;
+}
+@media (min-width: 40rem) {
+  .blog-demo-panels {
+    grid-template-columns: 1fr 1fr;
+  }
+  .blog-demo-panel + .blog-demo-panel {
+    border-left: 1px solid var(--border);
+  }
+}
+.blog-demo-panel {
+  padding: 0.75rem 0.9rem;
+}
+.blog-demo-panel + .blog-demo-panel {
+  border-top: 1px solid var(--border);
+}
+@media (min-width: 40rem) {
+  .blog-demo-panel + .blog-demo-panel {
+    border-top: 0;
+  }
+}
+.blog-demo-panel-label {
+  margin-block: 0 0.5rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+}
+.blog-demo-empty {
+  margin-block: 0;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}
+.blog-prose .blog-demo-list {
+  margin-block: 0;
+  padding-left: 0;
+}
+.blog-prose .blog-demo-list > li::before {
+  content: none;
+}
+.blog-demo-item {
+  margin-block: 0.25rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  color: var(--foreground);
+}
+.blog-demo-item[data-flushing="true"] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.blog-demo-item-synced {
+  color: var(--muted-foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-demo-btn {
+    transition-duration: 1ms;
+  }
 }
