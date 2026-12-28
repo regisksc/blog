@@ -20,7 +20,7 @@ function formatDate(iso?: string): string {
  * (new tab / force-open), so we never break the audience's cmd-click.
  */
 export function PostIndex() {
-  const { posts, openPost, isRead } = useBlogShell()
+  const { posts, openPost, isRead, openSlug, showMan } = useBlogShell()
   const [query, setQuery] = useState("")
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [selected, setSelected] = useState(0)
@@ -62,6 +62,7 @@ export function PostIndex() {
   // Keyboard: j/k select, enter open, / filter, t cycle tags, g/G, ? help.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (openSlug || showMan) return
       const target = event.target as HTMLElement | null
       const inInput = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA"
       if (event.key === "/" && !inInput) {
@@ -107,7 +108,7 @@ export function PostIndex() {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [filtered, selected, activeTag, allTags, openPost])
+  }, [filtered, selected, activeTag, allTags, openPost, openSlug, showMan])
 
   // Scroll the selected row into view.
   useEffect(() => {
