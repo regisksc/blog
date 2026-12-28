@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "post:new": "node scripts/post-new.mjs"
+    "post:new": "node scripts/post-new.mjs",
+    "post:check": "vitest run lib/blog/content.test.ts"
   },
   "// pinned": "all deps pinned to exact versions per backup snapshot",
   "dependencies": {
