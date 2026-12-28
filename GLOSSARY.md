@@ -42,6 +42,22 @@ _Avoid_: category, label, keyword, topic
 The ordered list of a Post's headings, collected while the markdown is rendered.
 _Avoid_: outline, index, anchors
 
+**Post summary**:
+A Post without its raw body, safe to pass across layouts and client components.
+_Avoid_: metadata object, post card, preview item
+
+**Post component**:
+A React component registered in the closed MDX registry that authors may place inside an MDX Post.
+_Avoid_: shortcode, widget, embed, plugin
+
+**Draft preview**:
+Local development mode (`NODE_ENV=development` and `BLOG_SHOW_DRAFTS=1`) that includes draft Posts in the loader; never active in production builds.
+_Avoid_: preview deploy, staging mode, unpublished view
+
+**Reader page**:
+The standalone full-page route for a Post at `/blog/<slug>/read/`.
+_Avoid_: full view, standalone article, permalink page
+
 ### Terminal interface
 
 **Command**:
