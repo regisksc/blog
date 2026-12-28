@@ -69,9 +69,15 @@ export function PostWindow() {
 
     const dialog = dialogRef.current
     const restoreTop = getPostScroll(post.slug)
-    // Restore per-post scroll after paint, then focus the dialog.
+    setPercent(0)
+    // Restore per-post scroll after paint (including resetting to 0), then focus the dialog.
     const raf = requestAnimationFrame(() => {
-      if (bodyRef.current && restoreTop > 0) bodyRef.current.scrollTop = restoreTop
+      const body = bodyRef.current
+      if (body) {
+        body.scrollTop = restoreTop
+        const max = body.scrollHeight - body.clientHeight
+        setPercent(restoreTop === 0 ? 0 : max > 0 ? Math.round((body.scrollTop / max) * 100) : 100)
+      }
       dialog?.focus()
     })
     closeRef.current?.focus()
