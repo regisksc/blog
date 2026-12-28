@@ -76,7 +76,16 @@ async function ensureServer() {
 }
 
 let chromeProc = null, chromeProfileDir = null, ws = null, msgId = 0;
+const CDP_TIMEOUT_MS = 30_000;
 const pending = new Map(), eventHandlers = new Map();
+
+function rejectAllPending(reason) {
+  for (const [, entry] of pending) {
+    clearTimeout(entry.timer);
+    entry.reject(reason);
+  }
+  pending.clear();
+}
 
 function resolveChromePath() {
   if (process.env.CHROME_PATH) {
@@ -138,11 +147,15 @@ async function launchChrome() {
       if (info.webSocketDebuggerUrl) {
         ws = new WebSocket(info.webSocketDebuggerUrl);
         await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+        ws.onclose = () => rejectAllPending(new Error("CDP WebSocket closed"));
+        ws.onerror = () => rejectAllPending(new Error("CDP WebSocket error"));
         ws.onmessage = (e) => {
           const msg = JSON.parse(e.data);
           if (msg.id && pending.has(msg.id)) {
-            pending.get(msg.id)(msg);
+            const entry = pending.get(msg.id);
+            clearTimeout(entry.timer);
             pending.delete(msg.id);
+            entry.resolve(msg);
           } else if (msg.method && eventHandlers.has(msg.method)) {
             eventHandlers.get(msg.method)(msg.params);
           }
@@ -155,12 +168,24 @@ async function launchChrome() {
   throw new Error("chrome CDP did not come up");
 }
 
-function send(method, params = {}, sessionId) {
+function send(method, params = {}, sessionId, timeoutMs = CDP_TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      reject(new Error(`${method}: CDP WebSocket is not open`));
+      return;
+    }
     const id = ++msgId;
-    pending.set(id, (msg) => {
-      if (msg.error) reject(new Error(`${method}: ${msg.error.message}`));
-      else resolve(msg.result);
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`${method}: CDP request timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+    pending.set(id, {
+      timer,
+      reject,
+      resolve: (msg) => {
+        if (msg.error) reject(new Error(`${method}: ${msg.error.message}`));
+        else resolve(msg.result);
+      },
     });
     ws.send(JSON.stringify({ id, method, params, sessionId }));
   });
@@ -391,8 +416,12 @@ async function main() {
     console.log(`  ${page.padEnd(20)} ${pmean.toFixed(2)}/20  (${pageshots.length} viewports)`);
   }
 
-  // score file
+  // score file (do not clobber existing cycle scores in --score-only mode with zero shots)
   const scoreFile = path.join(SHOTS_DIR, `..`, `score-cycle${CYCLE}.json`);
+  if (SKIP_CHROME && shot.length === 0) {
+    console.log(`[gauntlet] --score-only produced no shots; leaving ${scoreFile} untouched`);
+    return results.some((r) => !r.ok);
+  }
   await writeFile(scoreFile, JSON.stringify({
     cycle: CYCLE,
     timestamp: new Date().toISOString(),
@@ -415,11 +444,17 @@ async function main() {
     results,
   }, null, 2));
   console.log(`[gauntlet] saved ${scoreFile}`);
+  return results.some((r) => !r.ok);
 }
 
+let hadError = false;
 try {
-  await main();
+  hadError = await main();
+} catch (err) {
+  hadError = true;
+  console.error(`[gauntlet] fatal: ${err instanceof Error ? err.message : String(err)}`);
 } finally {
+  rejectAllPending(new Error("gauntlet shutting down"));
   ws?.close();
   chromeProc?.kill("SIGTERM");
   if (chromeProfileDir) {
@@ -429,4 +464,4 @@ try {
   }
   if (devProc && !KEEP_SERVER) devProc.kill("SIGTERM");
 }
-process.exit(0);
+process.exit(hadError ? 1 : 0);
