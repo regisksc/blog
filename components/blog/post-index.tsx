@@ -1,8 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useBlogShell } from "./blog-shell-context"
-import type { PublishedPost } from "@/lib/blog/types"
 
 function formatDate(iso?: string): string {
   if (!iso) return ""
@@ -14,13 +15,14 @@ function formatDate(iso?: string): string {
 }
 
 /**
- * The blog index — a fuzzy-finder list of changelog rows. Rows are REAL
- * `<a href="/blog/slug">` links: plain left-click opens the modal +
- * pushState; cmd/ctrl/middle/shift-click pass through to the native href
- * (new tab / force-open), so we never break the audience's cmd-click.
+ * The blog index — a fuzzy-finder list of changelog rows. Rows are real
+ * Next.js `<Link href="/blog/slug/">` links: plain left-click marks
+ * `openedFromList` and lets Next soft-navigate; modifier clicks pass through
+ * natively.
  */
 export function PostIndex() {
-  const { posts, openPost, isRead } = useBlogShell()
+  const router = useRouter()
+  const { posts, mode, showMan, markOpenedFromList, isRead } = useBlogShell()
   const [query, setQuery] = useState("")
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [selected, setSelected] = useState(0)
@@ -47,29 +49,33 @@ export function PostIndex() {
     if (selected >= filtered.length) setSelected(Math.max(0, filtered.length - 1))
   }, [filtered.length, selected])
 
-  // Open via click: intercept only plain left-click (no modifiers, button 0).
+  // Plain left-click records that we opened from the list; Next's Link navigates.
   const handleRowClick = useCallback(
-    (event: React.MouseEvent<HTMLAnchorElement>, post: PublishedPost) => {
+    (event: React.MouseEvent<HTMLAnchorElement>) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-        return // pass through to the native href
+        return
       }
-      event.preventDefault()
-      openPost(post.slug, event.currentTarget)
+      markOpenedFromList(event.currentTarget)
     },
-    [openPost]
+    [markOpenedFromList]
   )
 
-  // Keyboard: j/k select, enter open, / filter, t cycle tags, g/G, ? help.
+  // Keyboard: j/k select, enter/l open, / filter, t cycle tags, g/G, ? help.
   useEffect(() => {
+    if (mode !== "index" || showMan) return
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
-      const inInput = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA"
+      const inInput =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        Boolean(target?.isContentEditable)
       if (event.key === "/" && !inInput) {
         event.preventDefault()
         searchRef.current?.focus()
         return
       }
-      if (event.key === "t") {
+      if (event.key === "t" && !inInput) {
         event.preventDefault()
         if (allTags.length === 0) return
         const nextIndex = activeTag === null ? 0 : (allTags.indexOf(activeTag) + 1) % allTags.length
@@ -78,8 +84,7 @@ export function PostIndex() {
         return
       }
       if (event.key === "?") {
-        event.preventDefault()
-        // BlogShell's global handler opens the man page — nothing to do here.
+        if (!inInput) event.preventDefault()
         return
       }
       if (inInput || filtered.length === 0) return
@@ -98,20 +103,23 @@ export function PostIndex() {
       } else if (event.key === "Enter" || event.key === "l" || event.key === "ArrowRight") {
         event.preventDefault()
         const post = filtered[selected]
-        if (post) openPost(post.slug, listRef.current?.querySelectorAll("a")[selected] as HTMLElement | null)
+        if (post) {
+          const origin = listRef.current?.querySelectorAll("a")[selected] as HTMLElement | null
+          markOpenedFromList(origin)
+          router.push(`/blog/${post.slug}/`, { scroll: false })
+        }
       } else if (event.key === "ArrowLeft") {
-        // `h` is a no-op on the list; keep ← inert too.
         event.preventDefault()
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [filtered, selected, activeTag, allTags, openPost])
+  }, [mode, showMan, filtered, selected, activeTag, allTags, markOpenedFromList, router])
 
   // Scroll the selected row into view.
   useEffect(() => {
     const row = listRef.current?.querySelectorAll("li")[selected]
-    row?.scrollIntoView({ block: "nearest" })
+    row?.scrollIntoView?.({ block: "nearest" })
   }, [selected])
 
   return (
@@ -202,9 +210,10 @@ export function PostIndex() {
                     : "text-foreground hover:bg-primary hover:text-primary-foreground"
                 }`}
               >
-                <a
-                  href={`/blog/${post.slug}`}
-                  onClick={(e) => handleRowClick(e, post)}
+                <Link
+                  href={`/blog/${post.slug}/`}
+                  scroll={false}
+                  onClick={handleRowClick}
                   onFocus={() => setSelected(index)}
                   aria-current={isSelected ? "true" : undefined}
                   className="block w-full px-3 py-2.5 text-left font-mono focus:outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary"
@@ -231,7 +240,7 @@ export function PostIndex() {
                       </span>
                     </span>
                   </span>
-                </a>
+                </Link>
               </li>
             )
           })}

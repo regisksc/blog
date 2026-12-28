@@ -1,96 +1,99 @@
 "use client"
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { createPortal } from "react-dom"
+import { useCallback, useEffect, useRef, useState } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import { useBlogShell } from "./blog-shell-context"
-import { PostReader } from "./post-reader"
+import type { PublishedSummary } from "@/lib/blog/types"
 
-const NEXT_FRAME_MS = 16
 const SCROLL_BLOCKS = 12
 
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT" ||
+    target.isContentEditable
+  ) {
+    return true
+  }
+  return target.closest("[data-mdx-demo]") !== null
+}
+
+interface PostWindowProps {
+  summary: PublishedSummary
+  prev: PublishedSummary | null
+  next: PublishedSummary | null
+  source: string
+  children: React.ReactNode
+}
+
 /**
- * The post modal — the spine of the blog. URL-synced via pushState/popstate
- * in BlogShellProvider; the backdrop (index) is dimmed + inert while open so
- * exactly one control is live per state.
- *
- * TUI geometry: width `min(100ch, 92vw)`, height `min(86vh, content + chrome)`
- * — short post → short window that hugs its content; long post → internal
- * scroll with a `▐`-block scrollbar + a vim `-- 42% --` position readout.
+ * The post modal — rendered directly in the server HTML inside BlogShell's
+ * sibling modal slot (no portal, no two-phase hidden state).
  */
-export function PostWindow() {
-  const { posts, openSlug, closePost, openPost, openMan, markRead, savePostScroll, getPostScroll } =
-    useBlogShell()
+export function PostWindow({ summary, prev, next, source, children }: PostWindowProps) {
+  const router = useRouter()
+  const reducedMotion = useReducedMotion()
+  const { showMan, closePost, openMan, markRead, savePostScroll, getPostScroll } = useBlogShell()
 
   const dialogRef = useRef<HTMLElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
-  const closeRef = useRef<HTMLButtonElement>(null)
-  const [visible, setVisible] = useState(false)
-  const [show, setShow] = useState(false)
   const [rawMode, setRawMode] = useState(false)
   const [copied, setCopied] = useState(false)
   const [percent, setPercent] = useState(0)
   const [titleBarColor, setTitleBarColor] = useState("#00aa00")
 
-  const post = posts.find((p) => p.slug === openSlug) ?? null
-  const open = post !== null
-  const idx = post ? posts.findIndex((p) => p.slug === post.slug) : -1
-  const prev = idx > 0 ? posts[idx - 1] : null
-  const next = idx >= 0 && idx < posts.length - 1 ? posts[idx + 1] : null
-
-  // Visible vs "at open position" — portal mounts hidden, flips next frame so
-  // the browser paints before the transition runs. ≤160ms, gated by motion.
+  // Reset transient state when switching posts via prev/next.
   useEffect(() => {
-    if (open) {
-      setVisible(true)
-      setShow(false)
-    }
-  }, [open])
-
-  useLayoutEffect(() => {
-    if (!visible) return
-    setShow(false)
-    const id = setTimeout(() => setShow(true), NEXT_FRAME_MS)
-    return () => clearTimeout(id)
-  }, [visible, open, openSlug])
+    setRawMode(false)
+    setCopied(false)
+    setPercent(0)
+  }, [summary.slug])
 
   const copyLink = useCallback(() => {
-    if (!post) return
-    const url = `${window.location.origin}/blog/${post.slug}`
-    navigator.clipboard?.writeText(url).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    })
-  }, [post])
+    const url = `${window.location.origin}/blog/${summary.slug}/`
+    const write = navigator.clipboard?.writeText
+    if (typeof write !== "function") return
+    write
+      .call(navigator.clipboard, url)
+      .then(() => {
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1500)
+      })
+      .catch(() => {})
+  }, [summary.slug])
 
-  // Focus + focus trap + scroll restore + scroll save while open.
+  // Focus + focus trap + scroll restore + keyboard navigation.
   const gPressedAtRef = useRef(0)
   useEffect(() => {
-    if (!open || !visible || !post) return
-
     const dialog = dialogRef.current
-    const restoreTop = getPostScroll(post.slug)
-    // Restore per-post scroll after paint, then focus the dialog.
+    const restoreTop = getPostScroll(summary.slug)
     const raf = requestAnimationFrame(() => {
-      if (bodyRef.current && restoreTop > 0) bodyRef.current.scrollTop = restoreTop
-      dialog?.focus()
+      const body = bodyRef.current
+      if (body) {
+        body.scrollTop = restoreTop > 0 ? restoreTop : 0
+        const max = body.scrollHeight - body.clientHeight
+        const pct = max > 0 ? Math.round((body.scrollTop / max) * 100) : 100
+        setPercent(pct)
+        if (pct >= 97) markRead(summary.slug)
+      }
+      if (!showMan) dialog?.focus()
     })
-    closeRef.current?.focus()
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (showMan) return
       const body = bodyRef.current
-      if (event.key === "Escape" || event.key === "q") {
+      if (event.key === "Escape") {
         event.preventDefault()
         closePost()
         return
       }
-      if (event.key === "?") {
-        event.preventDefault()
-        openMan()
-        return
-      }
       if (event.key === "Tab") {
         const focusable = dialog?.querySelectorAll<HTMLElement>(
-          "button, a[href], [tabindex]"
+          "button, a[href], input, [tabindex]:not([tabindex='-1'])"
         )
         if (!focusable?.length) return
         const first = focusable[0]
@@ -106,16 +109,29 @@ export function PostWindow() {
         }
         return
       }
-      // Vim h/l (and arrow parity): ←/h = back (close → list), →/l = enter (open as its own page).
-      if (event.key === "h" || event.key === "ArrowLeft") {
+
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (isInteractiveTarget(event.target)) return
+
+      if (event.key === "q" || event.key === "h" || event.key === "ArrowLeft") {
         event.preventDefault()
         closePost()
         return
       }
-      if (event.key === "l" || event.key === "ArrowRight") {
+      if (event.key === "?") {
         event.preventDefault()
-        if (post) window.location.href = `/blog/${post.slug}`
+        openMan()
         return
+      }
+      if (event.key === "l" || event.key === "ArrowRight" || event.key === "o") {
+        event.preventDefault()
+        router.push(`/blog/${summary.slug}/read/`)
+        return
+      }
+      if (event.key === " ") {
+        // Leave Space to native button/link activation.
+        const el = event.target as HTMLElement | null
+        if (el?.tagName === "BUTTON" || el?.tagName === "A") return
       }
       if (!body) return
       switch (event.key) {
@@ -147,16 +163,13 @@ export function PostWindow() {
           break
         }
         case "n":
-          if (next) openPost(next.slug)
+          if (next) router.replace(`/blog/${next.slug}/`, { scroll: false })
           break
         case "p":
-          if (prev) openPost(prev.slug)
+          if (prev) router.replace(`/blog/${prev.slug}/`, { scroll: false })
           break
         case "c":
           copyLink()
-          break
-        case "o":
-          if (post) window.location.href = `/blog/${post.slug}`
           break
         case "v":
           setRawMode((m) => !m)
@@ -171,32 +184,36 @@ export function PostWindow() {
       window.removeEventListener("keydown", handleKeyDown)
       cancelAnimationFrame(raf)
     }
-  }, [open, visible, post, openSlug, closePost, getPostScroll, next, prev, openPost, openMan, copyLink])
+  }, [summary.slug, showMan, closePost, getPostScroll, markRead, next, prev, openMan, copyLink, router])
 
   // Scroll position → statusline readout + TUI scrollbar + read marker.
   const onBodyScroll = useCallback(() => {
     const body = bodyRef.current
-    if (!body || !post) return
+    if (!body) return
     const max = body.scrollHeight - body.clientHeight
     const pct = max > 0 ? Math.round((body.scrollTop / max) * 100) : 100
     setPercent(pct)
-    savePostScroll(post.slug, body.scrollTop)
-    if (pct >= 97) markRead(post.slug)
-  }, [post, savePostScroll, markRead])
+    savePostScroll(summary.slug, body.scrollTop)
+    if (pct >= 97) markRead(summary.slug)
+  }, [summary.slug, savePostScroll, markRead])
 
-  // Title bar color from the active theme token (like the Itaú modal).
+  // Title bar color from the active theme token.
   useEffect(() => {
     const primary = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim()
     setTitleBarColor(primary || "#00aa00")
-  }, [open])
-
-  if (!visible || !post) return null
+  }, [summary.slug])
 
   const activeBlock = Math.round((percent / 100) * SCROLL_BLOCKS)
+  const overlayAnimClass = reducedMotion
+    ? ""
+    : "animate-in fade-in duration-200 motion-reduce:animate-none"
+  const windowAnimClass = reducedMotion
+    ? ""
+    : "animate-in fade-in zoom-in-95 slide-in-from-bottom-1.5 duration-200 motion-reduce:animate-none"
 
-  return createPortal(
+  return (
     <div
-      className={`blog-tui-overlay fixed inset-0 z-[10100] flex items-center justify-center bg-black/60 p-2 sm:p-6 ${show ? "blog-tui-overlay-show" : ""}`}
+      className={`blog-tui-overlay blog-tui-overlay-show fixed inset-0 z-[10100] flex items-center justify-center bg-black/60 p-2 sm:p-6 ${overlayAnimClass}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) closePost()
       }}
@@ -207,16 +224,15 @@ export function PostWindow() {
         aria-modal="true"
         aria-labelledby="post-window-title"
         tabIndex={-1}
-        className={`blog-tui-window flex max-h-[92vh] w-[min(112ch,94vw)] flex-col ${show ? "blog-tui-window-show" : ""}`}
+        className={`blog-tui-window blog-tui-window-show flex max-h-[92vh] w-[min(112ch,94vw)] flex-col outline-none ${windowAnimClass}`}
         style={{ backgroundColor: titleBarColor }}
       >
         {/* Titlebar — vim-buffer style: FILENAME, not the duplicated H1 */}
         <header className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-black/20 px-3 py-1 text-black">
           <h2 id="post-window-title" className="truncate font-mono text-sm font-bold">
-            {post.slug}.md
+            {summary.slug}.md
           </h2>
           <button
-            ref={closeRef}
             type="button"
             className="shrink-0 font-mono text-sm font-bold text-black/80 underline decoration-dotted underline-offset-2 hover:text-black focus:outline focus:outline-1 focus:outline-black"
             onClick={closePost}
@@ -233,11 +249,7 @@ export function PostWindow() {
           className="min-h-0 flex-1 overflow-y-auto bg-background terminal-scrollbar"
         >
           <div className="mx-auto max-w-3xl px-4 py-8 sm:px-8 sm:py-10">
-            {rawMode ? (
-              <RawPost body={post.body} />
-            ) : (
-              <PostReader post={post} />
-            )}
+            {rawMode ? <RawPost body={source} /> : children}
           </div>
         </div>
 
@@ -255,47 +267,66 @@ export function PostWindow() {
           </span>
           <span className="mx-1 hidden shrink-0 opacity-50 sm:inline">·</span>
           {prev ? (
-            <button type="button" className="shrink-0 underline decoration-dotted underline-offset-2 hover:bg-black hover:text-[var(--primary)]" onClick={() => openPost(prev.slug)} title="[p]rev">
+            <Link
+              href={`/blog/${prev.slug}/`}
+              replace
+              scroll={false}
+              className="shrink-0 underline decoration-dotted underline-offset-2 hover:bg-black hover:text-[var(--primary)]"
+              title="[p]rev"
+            >
               [p]rev
-            </button>
+            </Link>
           ) : (
             <span className="shrink-0 opacity-40">[p]rev</span>
           )}
           {next ? (
-            <button type="button" className="shrink-0 underline decoration-dotted underline-offset-2 hover:bg-black hover:text-[var(--primary)]" onClick={() => openPost(next.slug)} title="[n]ext">
+            <Link
+              href={`/blog/${next.slug}/`}
+              replace
+              scroll={false}
+              className="shrink-0 underline decoration-dotted underline-offset-2 hover:bg-black hover:text-[var(--primary)]"
+              title="[n]ext"
+            >
               [n]ext
-            </button>
+            </Link>
           ) : (
             <span className="shrink-0 opacity-40">[n]ext</span>
           )}
           <span className="mx-1 hidden shrink-0 opacity-50 sm:inline">·</span>
-          <button type="button" className="shrink-0 underline decoration-dotted underline-offset-2 hover:bg-black hover:text-[var(--primary)]" onClick={copyLink} title="[c]opy link">
+          <button
+            type="button"
+            className="shrink-0 underline decoration-dotted underline-offset-2 hover:bg-black hover:text-[var(--primary)]"
+            onClick={copyLink}
+            title="[c]opy link"
+          >
             {copied ? "copied!" : "[c]opy link"}
           </button>
           <span className="mx-1 hidden shrink-0 opacity-50 sm:inline">·</span>
-          <button type="button" className="shrink-0 underline decoration-dotted underline-offset-2 hover:bg-black hover:text-[var(--primary)]" onClick={() => setRawMode((m) => !m)} title="[v]iew .md">
+          <button
+            type="button"
+            className="shrink-0 underline decoration-dotted underline-offset-2 hover:bg-black hover:text-[var(--primary)]"
+            onClick={() => setRawMode((m) => !m)}
+            title="[v]iew .md"
+          >
             [v]iew .md
           </button>
           <span className="mx-1 hidden shrink-0 opacity-50 sm:inline">·</span>
-          <a
-            href={`/blog/${post.slug}`}
-            target="_blank"
-            rel="noreferrer"
+          <Link
+            href={`/blog/${summary.slug}/read/`}
             className="shrink-0 underline decoration-dotted underline-offset-2 hover:bg-black hover:text-[var(--primary)]"
             title="open full page ↗"
           >
             ↗ full page
-          </a>
+          </Link>
           <span className="flex-1" />
           <span className="shrink-0 opacity-60">:q / h close</span>
         </footer>
       </section>
-    </div>,
-    document.body
+    </div>
   )
 }
 
-/** Raw markdown rendered as `cat` output with line numbers. */
+/** Raw markdown/MDX rendered as `cat` output with line numbers. */
 function RawPost({ body }: { body: string }) {
   const lines = body.split("\n")
   return (

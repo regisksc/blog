@@ -1,20 +1,26 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
-import type { PublishedPost } from "@/lib/blog/types"
+import { useRouter, useSelectedLayoutSegments } from "next/navigation"
+import type { PublishedSummary } from "@/lib/blog/types"
 
 const SCROLL_KEY_PREFIX = "blog:scroll:"
 const READ_KEY_PREFIX = "blog:read:"
 const INDEX_SCROLL_KEY = "blog:index-scroll"
 
+export type BlogShellMode = "index" | "modal" | "reader"
+
 interface BlogShellValue {
-  posts: PublishedPost[]
-  /** slug of the post currently open in the modal (null = closed) */
+  posts: PublishedSummary[]
+  mode: BlogShellMode
+  /** slug of the post currently open in the modal (null when not in modal mode) */
   openSlug: string | null
+  /** slug from URL segments in modal or reader mode */
+  activeSlug: string | null
   showMan: boolean
-  /** opens a post: pushState + focus + scroll restore */
-  openPost: (slug: string, originEl?: HTMLElement | null) => void
-  /** closes the modal: history.back() when we pushed, so popstate stays canonical */
+  /** Mark that the next navigation to a post modal originated from the index list */
+  markOpenedFromList: (originEl?: HTMLElement | null) => void
+  /** Closes the modal: router.back() when opened from the list, otherwise router.push("/blog/") */
   closePost: () => void
   openMan: () => void
   closeMan: () => void
@@ -33,96 +39,161 @@ export function useBlogShell(): BlogShellValue {
   return value
 }
 
-/** Keep a lightweight vim-style "read" marker: `+` until a post is finished. */
-const readSet = new Set<string>()
+export function deriveBlogRouteState(segments: string[]): {
+  mode: BlogShellMode
+  openSlug: string | null
+  activeSlug: string | null
+} {
+  if (segments.length === 0) {
+    return { mode: "index", openSlug: null, activeSlug: null }
+  }
+  if (segments.length === 1) {
+    return { mode: "modal", openSlug: segments[0], activeSlug: segments[0] }
+  }
+  if (segments.length === 2 && segments[1] === "read") {
+    return { mode: "reader", openSlug: null, activeSlug: segments[0] }
+  }
+  // Any other nested segment shape falls through to route children (e.g. 404).
+  return { mode: "reader", openSlug: null, activeSlug: null }
+}
 
 export function BlogShellProvider({
   posts,
   children,
 }: {
-  posts: PublishedPost[]
+  posts: PublishedSummary[]
   children: React.ReactNode
 }) {
-  const [openSlug, setOpenSlug] = useState<string | null>(null)
-  const [showMan, setShowMan] = useState(false)
-  const returnFocusRef = useRef<HTMLElement | null>(null)
-  const openSlugRef = useRef<string | null>(null)
+  const router = useRouter()
+  const segments = useSelectedLayoutSegments()
+  const { mode, openSlug: rawOpenSlug, activeSlug } = deriveBlogRouteState(segments)
+  // Treat unknown single-segment slugs (e.g. 404) as non-modal so not-found renders in the scroll body.
+  const openSlug =
+    mode === "modal" && rawOpenSlug !== null && posts.some((p) => p.slug === rawOpenSlug)
+      ? rawOpenSlug
+      : null
+  const effectiveMode: BlogShellMode =
+    mode === "modal" && openSlug === null ? "index" : mode
 
-  // Replacement-based URL sync: the first open from the list pushes ONE entry
-  // (list → post), and any in-modal navigation (prev/next) REPLACES it, so
-  // the stack stays [list, current-post]. :q / back always lands on the list.
-  const openPost = useCallback((slug: string, originEl?: HTMLElement | null) => {
-    if (originEl) returnFocusRef.current = originEl
-    const fromList = openSlugRef.current === null
-    setOpenSlug(slug)
-    openSlugRef.current = slug
-    if (fromList) {
-      history.pushState({ slug }, "", `/blog/${slug}`)
-    } else {
-      history.replaceState({ slug }, "", `/blog/${slug}`)
+  const [showMan, setShowMan] = useState(false)
+  // Hydrate read markers after mount so SSR and initial client render match.
+  const [readSlugs, setReadSlugs] = useState<ReadonlySet<string>>(() => new Set())
+  const returnFocusRef = useRef<HTMLElement | null>(null)
+  const openedFromListRef = useRef(false)
+  const prevModeRef = useRef<BlogShellMode>(mode)
+
+  useEffect(() => {
+    const next = new Set<string>()
+    for (const post of posts) {
+      try {
+        if (sessionStorage.getItem(`${READ_KEY_PREFIX}${post.slug}`) === "1") {
+          next.add(post.slug)
+        }
+      } catch {
+        // Ignore storage errors (private mode / quota).
+      }
     }
+    if (next.size > 0) setReadSlugs(next)
+  }, [posts])
+
+  const markOpenedFromList = useCallback((originEl?: HTMLElement | null) => {
+    openedFromListRef.current = true
+    if (originEl) returnFocusRef.current = originEl
   }, [])
 
   const closePost = useCallback(() => {
-    if (typeof history.state?.slug === "string") {
-      history.back()
+    if (openedFromListRef.current) {
+      openedFromListRef.current = false
+      router.back()
     } else {
-      setOpenSlug(null)
-      openSlugRef.current = null
+      router.push("/blog/", { scroll: false })
     }
-  }, [])
+  }, [router])
 
+  // Clear openedFromList if the user lands back on the index via browser back/forward.
   useEffect(() => {
-    const onPopState = (event: PopStateEvent) => {
-      const slug = (event.state as { slug?: string } | null)?.slug ?? null
-      setOpenSlug(slug)
-      openSlugRef.current = slug
+    if (mode === "index") {
+      openedFromListRef.current = false
     }
-    window.addEventListener("popstate", onPopState)
-    return () => window.removeEventListener("popstate", onPopState)
-  }, [])
+  }, [mode])
 
-  // Scroll lock on the index body while a post is open; restore index scroll.
+  // Scroll lock on the index body while the modal is open; reset scroll on reader entry; restore index scroll on return.
   useEffect(() => {
     const scrollEl = document.querySelector<HTMLElement>("[data-blog-scroll]")
     const frame = document.querySelector<HTMLElement>("[data-blog-frame]")
-    if (openSlug) {
-      sessionStorage.setItem(INDEX_SCROLL_KEY, String(scrollEl?.scrollTop ?? 0))
+    const prevMode = prevModeRef.current
+    prevModeRef.current = effectiveMode
+
+    if (effectiveMode === "modal") {
+      if (prevMode === "index") {
+        try {
+          sessionStorage.setItem(INDEX_SCROLL_KEY, String(scrollEl?.scrollTop ?? 0))
+        } catch {
+          // Ignore storage errors.
+        }
+      }
       if (scrollEl) scrollEl.style.overflow = "hidden"
       if (frame) frame.setAttribute("inert", "")
     } else {
       if (scrollEl) scrollEl.style.overflow = ""
       if (frame) frame.removeAttribute("inert")
-      const saved = Number(sessionStorage.getItem(INDEX_SCROLL_KEY) ?? "0")
-      if (saved > 0 && scrollEl) scrollEl.scrollTop = saved
-      // Return focus to the originating row after close.
-      if (returnFocusRef.current) {
-        returnFocusRef.current.focus()
-        returnFocusRef.current = null
+      if (effectiveMode === "reader" && prevMode !== "reader" && scrollEl) {
+        scrollEl.scrollTop = 0
+      } else if (effectiveMode === "index") {
+        let saved = 0
+        try {
+          saved = Number(sessionStorage.getItem(INDEX_SCROLL_KEY) ?? "0")
+        } catch {
+          saved = 0
+        }
+        if (saved > 0 && scrollEl) scrollEl.scrollTop = saved
+        if (returnFocusRef.current) {
+          returnFocusRef.current.focus()
+          returnFocusRef.current = null
+        }
       }
     }
-  }, [openSlug])
+  }, [effectiveMode])
 
   const savePostScroll = useCallback((slug: string, top: number) => {
-    sessionStorage.setItem(`${SCROLL_KEY_PREFIX}${slug}`, String(top))
+    try {
+      sessionStorage.setItem(`${SCROLL_KEY_PREFIX}${slug}`, String(top))
+    } catch {
+      // Ignore storage errors.
+    }
   }, [])
 
   const getPostScroll = useCallback((slug: string) => {
-    return Number(sessionStorage.getItem(`${SCROLL_KEY_PREFIX}${slug}`) ?? "0")
+    try {
+      return Number(sessionStorage.getItem(`${SCROLL_KEY_PREFIX}${slug}`) ?? "0")
+    } catch {
+      return 0
+    }
   }, [])
 
   const markRead = useCallback((slug: string) => {
-    readSet.add(slug)
-    sessionStorage.setItem(`${READ_KEY_PREFIX}${slug}`, "1")
+    setReadSlugs((prev) => {
+      if (prev.has(slug)) return prev
+      const next = new Set(prev)
+      next.add(slug)
+      return next
+    })
+    try {
+      sessionStorage.setItem(`${READ_KEY_PREFIX}${slug}`, "1")
+    } catch {
+      // Ignore storage errors.
+    }
   }, [])
 
-  const isRead = useCallback((slug: string) => {
-    return readSet.has(slug) || sessionStorage.getItem(`${READ_KEY_PREFIX}${slug}`) === "1"
-  }, [])
+  const isRead = useCallback(
+    (slug: string) => readSlugs.has(slug),
+    [readSlugs]
+  )
 
   const openMan = useCallback(() => setShowMan(true), [])
   const closeMan = useCallback(() => setShowMan(false), [])
-  // Global `?` in the index opens the man page; Esc closes it.
+
+  // Global `?` opens the man page when no modal is handling keys; Esc/q closes it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (showMan && (event.key === "Escape" || event.key === "q")) {
@@ -130,9 +201,15 @@ export function BlogShellProvider({
         return
       }
       if (!showMan && event.key === "?" && !openSlug) {
-        // don't hijack when the search input is focused
-        const tag = (event.target as HTMLElement | null)?.tagName
-        if (tag === "INPUT" || tag === "TEXTAREA") return
+        const target = event.target as HTMLElement | null
+        if (
+          target?.tagName === "INPUT" ||
+          target?.tagName === "TEXTAREA" ||
+          target?.tagName === "SELECT" ||
+          target?.isContentEditable
+        ) {
+          return
+        }
         setShowMan(true)
       }
     }
@@ -142,9 +219,11 @@ export function BlogShellProvider({
 
   const value: BlogShellValue = {
     posts,
+    mode,
     openSlug,
+    activeSlug,
     showMan,
-    openPost,
+    markOpenedFromList,
     closePost,
     openMan,
     closeMan,

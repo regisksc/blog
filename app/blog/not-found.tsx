@@ -6,7 +6,7 @@ export default function BlogNotFound() {
       <p className="font-mono text-2xl text-destructive">404</p>
       <p className="font-mono text-sm text-muted-foreground">no such post here.</p>
       <Link
-        href="/blog"
+        href="/blog/"
         className="rounded-sm border border-border bg-card px-4 py-2 font-mono text-sm text-foreground hover:bg-muted"
       >
         cd ../blog
