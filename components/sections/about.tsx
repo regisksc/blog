@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react"
 import { AsciiBanner } from "@/components/ui/ascii-banner"
 import { useFragmentingSignal } from "@/lib/providers/fragment-explosion"
 import { useRunCommand } from "@/lib/providers/run-command"
+import { SKILLS } from "@/lib/site"
 
 function CommandLink({ command, label }: { command: string; label: string }) {
   const run = useRunCommand()
@@ -20,25 +21,6 @@ function CommandLink({ command, label }: { command: string; label: string }) {
     </button>
   )
 }
-
-const skills = [
-  {
-    category: "Flutter",
-    items: ["BLoC", "Riverpod", "Platform Channels", "Widgetbook", "Animations", "Hive / Drift"],
-  },
-  {
-    category: "Mobile",
-    items: ["UIKit", "SwiftUI", "Combine", "RxSwift", "Android", "Compose"],
-  },
-  {
-    category: "System Design",
-    items: ["Clean Architecture", "DDD", "REST APIs", "CI/CD", "AWS", "Kafka"],
-  },
-  {
-    category: "AI",
-    items: ["Claude Code", "Hermes", "Loop Engineering", "Harness Engineering", "Graph Engineering", "RAG"],
-  },
-]
 
 const phrases = [
   "I ship reliable, accessible mobile apps.",
@@ -149,7 +131,7 @@ export function AboutSection() {
 
       {/* Skills */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 content-start">
-        {skills.map((skillGroup, groupIndex) => (
+        {SKILLS.map((skillGroup, groupIndex) => (
           <div 
             key={skillGroup.category}
             className="transition-opacity duration-300"

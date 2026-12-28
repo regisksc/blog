@@ -1,12 +1,6 @@
-import type { Metadata, Viewport } from "next"
+import type { Viewport } from "next"
 import { BlogShell } from "@/components/blog/blog-shell"
 import { loadPublishedPosts } from "@/lib/blog/load"
-
-export const metadata: Metadata = {
-  title: "Blog — Regis Kian",
-  description:
-    "A changelog of what I'm learning: mobile engineering, offline-first architecture, and the occasional meta note.",
-}
 
 export const viewport: Viewport = {
   themeColor: "#0f1210",

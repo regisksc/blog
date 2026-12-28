@@ -4,6 +4,7 @@ import { useRef } from "react"
 import { BlogShellProvider, useBlogShell } from "./blog-shell-context"
 import { PostWindow } from "./post-window"
 import { ManPage } from "./man-page"
+import { SITE_HOST } from "@/lib/site"
 import type { PublishedPost } from "@/lib/blog/types"
 
 /**
@@ -61,7 +62,7 @@ function BlogShellChrome({
             ← back to portfolio
           </a>
           <span className="hidden truncate sm:inline">
-            <span className="text-primary">$</span> regis.isroot.in/blog
+            <span className="text-primary">$</span> {SITE_HOST}/blog
           </span>
         </span>
         <span className="hidden sm:inline opacity-60">/? man blog · j/k navigate</span>

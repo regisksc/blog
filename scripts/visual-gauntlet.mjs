@@ -7,15 +7,24 @@
  */
 
 import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 3000;
 const BASE = `http://localhost:${PORT}`;
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const CDP_PORT = 9333;
+const CHROME_CANDIDATES = [
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+];
 const SHOTS_DIR = path.join(ROOT, ".benchmark", "gauntlet", "shots");
 
 const ALL_PAGES = ["/", "/blog", "/blog/hello-blog"];
@@ -66,27 +75,87 @@ async function ensureServer() {
   throw new Error(`dev server did not come up on ${BASE} within 60s`);
 }
 
-let chromeProc = null, ws = null, msgId = 0;
+let chromeProc = null, chromeProfileDir = null, ws = null, msgId = 0;
+const CDP_TIMEOUT_MS = 30_000;
 const pending = new Map(), eventHandlers = new Map();
 
+function rejectAllPending(reason) {
+  for (const [, entry] of pending) {
+    clearTimeout(entry.timer);
+    entry.reject(reason);
+  }
+  pending.clear();
+}
+
+function resolveChromePath() {
+  if (process.env.CHROME_PATH) {
+    if (!existsSync(process.env.CHROME_PATH)) {
+      throw new Error(`CHROME_PATH does not exist: ${process.env.CHROME_PATH}`);
+    }
+    return process.env.CHROME_PATH;
+  }
+  const found = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
+  if (!found) {
+    throw new Error(
+      "Chrome binary not found. Set CHROME_PATH to a Chrome or Chromium executable."
+    );
+  }
+  return found;
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.unref();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      const port = typeof addr === "object" && addr ? addr.port : null;
+      server.close((err) => {
+        if (err) reject(err);
+        else if (!port) reject(new Error("could not allocate free CDP port"));
+        else resolve(port);
+      });
+    });
+  });
+}
+
+async function resolveCdpPort() {
+  if (!process.env.CDP_PORT) return getFreePort();
+  const parsed = Number(process.env.CDP_PORT);
+  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65535) {
+    throw new Error(`invalid CDP_PORT: ${process.env.CDP_PORT}`);
+  }
+  return parsed;
+}
+
 async function launchChrome() {
-  chromeProc = spawn(CHROME, [
+  const chromeBin = resolveChromePath();
+  const cdpPort = await resolveCdpPort();
+  chromeProfileDir = mkdtempSync(path.join(tmpdir(), "blog-gauntlet-chrome-"));
+  chromeProc = spawn(chromeBin, [
     "--headless=new", "--use-angle=metal", "--force-prefers-reduced-motion",
-    "--hide-scrollbars", `--remote-debugging-port=${CDP_PORT}`, "--window-size=1440,900",
+    "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
+    `--user-data-dir=${chromeProfileDir}`,
+    `--remote-debugging-port=${cdpPort}`, "--window-size=1440,900",
     "about:blank",
   ], { stdio: ["ignore", "ignore", "ignore"] });
   for (let i = 0; i < 40; i++) {
     try {
-      const res = await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`);
+      const res = await fetch(`http://127.0.0.1:${cdpPort}/json/version`);
       const info = await res.json();
       if (info.webSocketDebuggerUrl) {
         ws = new WebSocket(info.webSocketDebuggerUrl);
         await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+        ws.onclose = () => rejectAllPending(new Error("CDP WebSocket closed"));
+        ws.onerror = () => rejectAllPending(new Error("CDP WebSocket error"));
         ws.onmessage = (e) => {
           const msg = JSON.parse(e.data);
           if (msg.id && pending.has(msg.id)) {
-            pending.get(msg.id)(msg);
+            const entry = pending.get(msg.id);
+            clearTimeout(entry.timer);
             pending.delete(msg.id);
+            entry.resolve(msg);
           } else if (msg.method && eventHandlers.has(msg.method)) {
             eventHandlers.get(msg.method)(msg.params);
           }
@@ -99,12 +168,24 @@ async function launchChrome() {
   throw new Error("chrome CDP did not come up");
 }
 
-function send(method, params = {}, sessionId) {
+function send(method, params = {}, sessionId, timeoutMs = CDP_TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      reject(new Error(`${method}: CDP WebSocket is not open`));
+      return;
+    }
     const id = ++msgId;
-    pending.set(id, (msg) => {
-      if (msg.error) reject(new Error(`${method}: ${msg.error.message}`));
-      else resolve(msg.result);
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`${method}: CDP request timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+    pending.set(id, {
+      timer,
+      reject,
+      resolve: (msg) => {
+        if (msg.error) reject(new Error(`${method}: ${msg.error.message}`));
+        else resolve(msg.result);
+      },
     });
     ws.send(JSON.stringify({ id, method, params, sessionId }));
   });
@@ -335,8 +416,12 @@ async function main() {
     console.log(`  ${page.padEnd(20)} ${pmean.toFixed(2)}/20  (${pageshots.length} viewports)`);
   }
 
-  // score file
+  // score file (do not clobber existing cycle scores in --score-only mode with zero shots)
   const scoreFile = path.join(SHOTS_DIR, `..`, `score-cycle${CYCLE}.json`);
+  if (SKIP_CHROME && shot.length === 0) {
+    console.log(`[gauntlet] --score-only produced no shots; leaving ${scoreFile} untouched`);
+    return results.some((r) => !r.ok);
+  }
   await writeFile(scoreFile, JSON.stringify({
     cycle: CYCLE,
     timestamp: new Date().toISOString(),
@@ -359,12 +444,24 @@ async function main() {
     results,
   }, null, 2));
   console.log(`[gauntlet] saved ${scoreFile}`);
+  return results.some((r) => !r.ok);
 }
 
+let hadError = false;
 try {
-  await main();
+  hadError = await main();
+} catch (err) {
+  hadError = true;
+  console.error(`[gauntlet] fatal: ${err instanceof Error ? err.message : String(err)}`);
 } finally {
+  rejectAllPending(new Error("gauntlet shutting down"));
+  ws?.close();
   chromeProc?.kill("SIGTERM");
+  if (chromeProfileDir) {
+    try {
+      rmSync(chromeProfileDir, { recursive: true, force: true });
+    } catch {}
+  }
   if (devProc && !KEEP_SERVER) devProc.kill("SIGTERM");
 }
-process.exit(0);
+process.exit(hadError ? 1 : 0);

@@ -1,0 +1,57 @@
+{
+  "siteUrl": "https://regis.isroot.in",
+  "siteHost": "regis.isroot.in",
+  "siteName": "Regis Kian",
+  "siteTitle": "Regis Kian — Sr. Mobile Engineer",
+  "siteDescription": "Sr. Mobile Engineer @ Jahnel Group (Bestpass). Cross-stack mobile: Flutter, Swift, Kotlin, FastAPI. 15M+ users served, offline-first architecture, IAP orchestration.",
+  "blogTitle": "Blog — Regis Kian",
+  "blogDescription": "A changelog of what I'm learning: mobile engineering, offline-first architecture, and the occasional meta note.",
+  "author": {
+    "name": "Regis Kian",
+    "jobTitle": "Sr. Mobile Engineer"
+  },
+  "sameAs": [
+    "https://github.com/regisksc",
+    "https://linkedin.com/in/regis-kian"
+  ],
+  "skills": [
+    {
+      "category": "Flutter",
+      "items": ["BLoC", "Riverpod", "Platform Channels", "Widgetbook", "Animations", "Hive / Drift"]
+    },
+    {
+      "category": "Mobile",
+      "items": ["UIKit", "SwiftUI", "Combine", "RxSwift", "Android", "Compose"]
+    },
+    {
+      "category": "System Design",
+      "items": ["Clean Architecture", "DDD", "REST APIs", "CI/CD", "AWS", "Kafka"]
+    },
+    {
+      "category": "AI",
+      "items": ["Claude Code", "Hermes", "Loop Engineering", "Harness Engineering", "Graph Engineering", "RAG"]
+    }
+  ],
+  "replOverview": "Interactive terminal portfolio for Regis Kian. Run commands such as about, experience, contact, lab, and blog, or use the navigation links to browse posts directly.",
+  "aiCrawlers": {
+    "search": [
+      "Googlebot",
+      "Bingbot",
+      "OAI-SearchBot",
+      "Claude-SearchBot",
+      "PerplexityBot"
+    ],
+    "userRetrieval": [
+      "ChatGPT-User",
+      "Claude-User",
+      "Claude-Web",
+      "Perplexity-User"
+    ],
+    "trainingAndGrounding": [
+      "GPTBot",
+      "ClaudeBot",
+      "Google-Extended",
+      "Applebot-Extended"
+    ]
+  }
+}

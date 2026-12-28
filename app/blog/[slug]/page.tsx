@@ -3,6 +3,13 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { PostReader } from "@/components/blog/post-reader"
 import { loadPost, loadPublishedPosts } from "@/lib/blog/load"
+import {
+  SITE_NAME,
+  absoluteUrl,
+  buildAlternates,
+  getPostCanonicalUrl,
+  getPostOgImage,
+} from "@/lib/site"
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -17,9 +24,30 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params
   const post = await loadPost(slug)
   if (!post || post.status !== "published") return {}
+  const pageTitle = `${post.title} — ${SITE_NAME}`
+  const ogImage = getPostOgImage(post)
   return {
-    title: `${post.title} — Regis Kian`,
+    title: pageTitle,
     description: post.excerpt,
+    alternates: buildAlternates({ canonical: getPostCanonicalUrl(post) }),
+    openGraph: {
+      type: "article",
+      url: absoluteUrl(`/blog/${post.slug}`),
+      siteName: SITE_NAME,
+      title: pageTitle,
+      description: post.excerpt,
+      publishedTime: post.publishedAt ?? post.updatedAt,
+      modifiedTime: post.updatedAt,
+      authors: post.authors,
+      tags: post.tags,
+      images: [ogImage],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: pageTitle,
+      description: post.excerpt,
+      images: [ogImage.url],
+    },
   }
 }
 
