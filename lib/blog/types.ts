@@ -42,10 +42,10 @@ export interface BlogPost {
   // Derived at build, never authored
   toc: TocEntry[]
   wordCount: number
-  /** markdown source */
+  /** raw markdown or MDX source */
   body: string
-  /** rendered HTML (shiki-highlighted, safe) */
-  html: string
 }
 
+export type PostSummary = Omit<BlogPost, "body">
+export type PublishedSummary = PostSummary & { status: "published" }
 export type PublishedPost = BlogPost & { status: "published" }
