@@ -5,7 +5,7 @@ import globals from "globals"
 
 export default [
   {
-    ignores: [".next/**", "out/**", "node_modules/**", ".understand-anything/**"],
+    ignores: [".next/**", "out/**", "node_modules/**", ".understand-anything/**", ".reference/**", "graphify-out/**"],
   },
   js.configs.recommended,
   {
