@@ -7,15 +7,24 @@
  */
 
 import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 3000;
 const BASE = `http://localhost:${PORT}`;
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const CDP_PORT = 9333;
+const CHROME_CANDIDATES = [
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+];
 const SHOTS_DIR = path.join(ROOT, ".benchmark", "gauntlet", "shots");
 
 const ALL_PAGES = ["/", "/blog", "/blog/hello-blog"];
@@ -66,18 +75,65 @@ async function ensureServer() {
   throw new Error(`dev server did not come up on ${BASE} within 60s`);
 }
 
-let chromeProc = null, ws = null, msgId = 0;
+let chromeProc = null, chromeProfileDir = null, ws = null, msgId = 0;
 const pending = new Map(), eventHandlers = new Map();
 
+function resolveChromePath() {
+  if (process.env.CHROME_PATH) {
+    if (!existsSync(process.env.CHROME_PATH)) {
+      throw new Error(`CHROME_PATH does not exist: ${process.env.CHROME_PATH}`);
+    }
+    return process.env.CHROME_PATH;
+  }
+  const found = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
+  if (!found) {
+    throw new Error(
+      "Chrome binary not found. Set CHROME_PATH to a Chrome or Chromium executable."
+    );
+  }
+  return found;
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.unref();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      const port = typeof addr === "object" && addr ? addr.port : null;
+      server.close((err) => {
+        if (err) reject(err);
+        else if (!port) reject(new Error("could not allocate free CDP port"));
+        else resolve(port);
+      });
+    });
+  });
+}
+
+async function resolveCdpPort() {
+  if (!process.env.CDP_PORT) return getFreePort();
+  const parsed = Number(process.env.CDP_PORT);
+  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65535) {
+    throw new Error(`invalid CDP_PORT: ${process.env.CDP_PORT}`);
+  }
+  return parsed;
+}
+
 async function launchChrome() {
-  chromeProc = spawn(CHROME, [
+  const chromeBin = resolveChromePath();
+  const cdpPort = await resolveCdpPort();
+  chromeProfileDir = mkdtempSync(path.join(tmpdir(), "blog-gauntlet-chrome-"));
+  chromeProc = spawn(chromeBin, [
     "--headless=new", "--use-angle=metal", "--force-prefers-reduced-motion",
-    "--hide-scrollbars", `--remote-debugging-port=${CDP_PORT}`, "--window-size=1440,900",
+    "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
+    `--user-data-dir=${chromeProfileDir}`,
+    `--remote-debugging-port=${cdpPort}`, "--window-size=1440,900",
     "about:blank",
   ], { stdio: ["ignore", "ignore", "ignore"] });
   for (let i = 0; i < 40; i++) {
     try {
-      const res = await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`);
+      const res = await fetch(`http://127.0.0.1:${cdpPort}/json/version`);
       const info = await res.json();
       if (info.webSocketDebuggerUrl) {
         ws = new WebSocket(info.webSocketDebuggerUrl);
@@ -364,7 +420,13 @@ async function main() {
 try {
   await main();
 } finally {
+  ws?.close();
   chromeProc?.kill("SIGTERM");
+  if (chromeProfileDir) {
+    try {
+      rmSync(chromeProfileDir, { recursive: true, force: true });
+    } catch {}
+  }
   if (devProc && !KEEP_SERVER) devProc.kill("SIGTERM");
 }
 process.exit(0);
