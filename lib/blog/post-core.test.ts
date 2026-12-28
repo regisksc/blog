@@ -132,4 +132,32 @@ Hidden body.
       "due-mdx",
     ])
   })
+
+  it("throws when two post files declare the same slug", () => {
+    const dir = makeTempPostsDir({
+      "first.md": `---
+slug: dup-slug
+title: First Post
+status: published
+publishedAt: 2026-01-01T09:00:00Z
+updatedAt: 2026-01-01T09:00:00Z
+tags: [meta]
+---
+
+First body.
+`,
+      "second.md": `---
+slug: dup-slug
+title: Second Post
+status: draft
+updatedAt: 2026-01-02T09:00:00Z
+tags: [meta]
+---
+
+Second body.
+`,
+    })
+
+    expect(() => loadRawPosts({ contentDir: dir })).toThrow(/Duplicate post slug "dup-slug"/)
+  })
 })

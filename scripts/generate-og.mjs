@@ -93,7 +93,8 @@ export function buildOgMarkup({
   footerPath = "",
   footerMeta = "static export",
 }) {
-  const visibleTags = tags.slice(0, 4)
+  const safeTags = Array.isArray(tags) ? tags : []
+  const visibleTags = safeTags.slice(0, 4)
   const titleText = clampText(title, 68)
   const subtitleText = clampText(subtitle, 200)
   const titleSize = titleText.length > 42 ? 44 : 56

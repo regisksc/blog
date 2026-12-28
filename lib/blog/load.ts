@@ -3,8 +3,8 @@ import { renderMarkdown } from "./markdown"
 import { estimateReadingMinutes } from "./reading-time"
 import type { BlogPost, PublishedPost } from "./types"
 
-export async function loadPost(slug: string): Promise<BlogPost | null> {
-  return (await loadAllPosts()).find((p) => p.slug === slug) ?? null
+export async function loadPost(slug: string): Promise<PublishedPost | null> {
+  return (await loadPublishedPosts()).find((p) => p.slug === slug) ?? null
 }
 
 async function hydratePost(raw: ReturnType<typeof loadRawPosts>[number]): Promise<BlogPost> {
