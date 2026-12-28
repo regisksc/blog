@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "post:new": "node scripts/post-new.mjs"
   },
   "// pinned": "all deps pinned to exact versions per backup snapshot",
   "dependencies": {
