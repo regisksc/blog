@@ -69,6 +69,7 @@ export function PostIndex() {
         searchRef.current?.focus()
         return
       }
+      if (inInput) return
       if (event.key === "t") {
         event.preventDefault()
         if (allTags.length === 0) return
@@ -82,7 +83,7 @@ export function PostIndex() {
         // BlogShell's global handler opens the man page — nothing to do here.
         return
       }
-      if (inInput || filtered.length === 0) return
+      if (filtered.length === 0) return
       if (event.key === "j" || event.key === "ArrowDown") {
         event.preventDefault()
         setSelected((s) => Math.min(s + 1, filtered.length - 1))
