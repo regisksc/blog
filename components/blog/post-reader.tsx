@@ -1,5 +1,5 @@
 import { CodeBlocks } from "./code-blocks"
-import type { BlogPost } from "@/lib/blog/types"
+import type { PostSummary } from "@/lib/blog/types"
 
 function formatDate(iso?: string): string {
   if (!iso) return ""
@@ -11,15 +11,20 @@ function formatDate(iso?: string): string {
 }
 
 /**
- * The shared post body: header metadata + rendered prose. Used by both the
- * `/blog/[slug]` full route and the PostWindow modal so one source of truth
- * drives the visual render (the human approval gate per the plan).
+ * The shared post body: header metadata + rendered MDX prose. Used by both the
+ * `/blog/[slug]/` modal route and the `/blog/[slug]/read/` full-page route.
  *
  * The prose token map (visible `## ` markers, `▎` blockquotes, `- ` lists,
  * accent inline code, `────` hr, `pre` header rows) lives in globals.css via
  * `.blog-prose`; CodeBlocks (client) adds the `lang · [copy]` header rows.
  */
-export function PostReader({ post }: { post: BlogPost }) {
+export function PostReader({
+  post,
+  children,
+}: {
+  post: PostSummary
+  children: React.ReactNode
+}) {
   return (
     <article className="w-full max-w-prose">
       <header className="mb-8 border-b border-border pb-6">
@@ -45,7 +50,7 @@ export function PostReader({ post }: { post: BlogPost }) {
       </header>
 
       <CodeBlocks>
-        <div className="blog-prose" dangerouslySetInnerHTML={{ __html: post.html }} />
+        <div className="blog-prose">{children}</div>
       </CodeBlocks>
     </article>
   )

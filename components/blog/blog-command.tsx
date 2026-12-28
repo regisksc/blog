@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import type { PublishedPost } from "@/lib/blog/types"
+import type { PublishedSummary } from "@/lib/blog/types"
 
 function formatDate(iso?: string): string {
   if (!iso) return ""
@@ -10,9 +10,9 @@ function formatDate(iso?: string): string {
 
 /**
  * Terminal-surface blog index: condensed changelog rows printed into the
- * scrollback, each linking out to its real `/blog/<slug>` page.
+ * scrollback, each linking out to its real `/blog/<slug>/` page.
  */
-export function BlogCommand({ posts }: { posts: PublishedPost[] }) {
+export function BlogCommand({ posts }: { posts: PublishedSummary[] }) {
   if (posts.length === 0) {
     return (
       <div className="font-mono text-sm text-muted-foreground">
@@ -29,7 +29,7 @@ export function BlogCommand({ posts }: { posts: PublishedPost[] }) {
             {formatDate(post.publishedAt ?? post.updatedAt)}
           </span>
           <Link
-            href={`/blog/${post.slug}`}
+            href={`/blog/${post.slug}/`}
             className="text-foreground underline underline-offset-2 hover:text-primary"
           >
             {post.title}
@@ -43,7 +43,7 @@ export function BlogCommand({ posts }: { posts: PublishedPost[] }) {
         </div>
       ))}
       <p>
-        <Link href="/blog" className="text-primary underline underline-offset-2 hover:text-primary-foreground">
+        <Link href="/blog/" className="text-primary underline underline-offset-2 hover:text-primary-foreground">
           open full blog →
         </Link>
       </p>
