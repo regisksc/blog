@@ -15,9 +15,9 @@ import { getStaticResponse } from "@/lib/commands/resolver"
 import { useFragmentExplosion } from "@/hooks/use-fragment-explosion"
 import { useEasterEggs } from "@/hooks/use-easter-eggs"
 import { BlogCommand } from "@/components/blog/blog-command"
-import type { PublishedPost } from "@/lib/blog/types"
+import type { PublishedSummary } from "@/lib/blog/types"
 
-export function Portfolio({ blogPosts = [] }: { blogPosts?: PublishedPost[] }) {
+export function Portfolio({ blogPosts = [] }: { blogPosts?: PublishedSummary[] }) {
   const [theme, setTheme] = useState<Theme>("green")
   const [isDark, setIsDark] = useState(true)
   const [log, setLog] = useState<LogEntry[]>([])

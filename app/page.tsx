@@ -1,9 +1,9 @@
 import { Portfolio } from "@/components/terminal/portfolio"
 import { FragmentExplosionProvider } from "@/lib/providers/fragment-explosion"
-import { loadPublishedPosts } from "@/lib/blog/load"
+import { loadPublishedSummaries } from "@/lib/blog/load"
 
 export default async function Page() {
-  const blogPosts = await loadPublishedPosts()
+  const blogPosts = await loadPublishedSummaries()
   return (
     <FragmentExplosionProvider>
       <Portfolio blogPosts={blogPosts} />
