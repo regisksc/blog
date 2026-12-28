@@ -19,3 +19,7 @@ Five canonical triage roles, label strings equal to their names. See `docs/agent
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Writing posts
+
+Draft or edit a blog post using `.claude/skills/blog-post/SKILL.md`. Frontmatter, component limits, image rules, and MDX gotchas live in `content/README.md`.
