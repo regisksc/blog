@@ -1,8 +1,19 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 import type { PublishedPost } from "@/lib/blog/types"
-import { BlogShellProvider } from "./blog-shell-context"
+import { BlogShellProvider, useBlogShell } from "./blog-shell-context"
 import { PostIndex } from "./post-index"
+
+function ShellControls() {
+  const { openPost, openMan, openSlug } = useBlogShell()
+  return (
+    <div>
+      <button type="button" onClick={() => openPost("first")}>open-modal</button>
+      <button type="button" onClick={() => openMan()}>open-man</button>
+      <span data-testid="open-slug">{openSlug ?? ""}</span>
+    </div>
+  )
+}
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn()
@@ -75,5 +86,46 @@ describe("PostIndex keyboard shortcuts", () => {
     fireEvent.keyDown(window, { key: "t" })
     expect(screen.getByText("1 post")).toBeTruthy()
     expect(screen.getByText(/first\.md/)).toBeTruthy()
+  })
+
+  it("ignores index shortcuts while a post modal is open", () => {
+    render(
+      <BlogShellProvider posts={posts}>
+        <ShellControls />
+        <PostIndex />
+      </BlogShellProvider>
+    )
+
+    act(() => {
+      screen.getByText("open-modal").click()
+    })
+
+    for (const key of ["j", "k", "t", "/", "Enter"]) {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+      window.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    expect(screen.getByText("2 posts")).toBeTruthy()
+  })
+
+  it("ignores index shortcuts while the man page is open", () => {
+    render(
+      <BlogShellProvider posts={posts}>
+        <ShellControls />
+        <PostIndex />
+      </BlogShellProvider>
+    )
+
+    act(() => {
+      screen.getByText("open-man").click()
+    })
+
+    for (const key of ["j", "k", "t", "/", "Enter"]) {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+      window.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    expect(screen.getByTestId("open-slug").textContent).toBe("")
+    expect(screen.getByText("2 posts")).toBeTruthy()
   })
 })
