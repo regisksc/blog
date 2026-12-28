@@ -1,0 +1,52 @@
+---
+slug: components-tour
+title: A Tour of Post Components
+subtitle: What an MDX draft can render
+excerpt: A permanent draft using each blog MDX component once, covering callouts, sidenotes, Mermaid diagrams, and the offline queue demo.
+status: draft
+updatedAt: 2026-12-28T20:19:35Z
+tags: [meta, draft, design]
+featured: false
+---
+
+Plain Markdown handles most engineering notes. When you want a margin note or a clickable widget, this blog reads from a closed MDX registry at `components/blog/mdx/registry.tsx`. I keep this permanent draft around to exercise every component in one place.
+
+## Code blocks
+
+Fenced code blocks need a language identifier on the opening fence, or `npm run post:check` rejects the file. Shiki highlights the block using the site's CSS variables so light and dark themes stay in sync.
+
+```ts
+export function estimateWords(body: string): number {
+  return body.trim().split(/\s+/).filter(Boolean).length
+}
+```
+
+## Callouts
+
+A callout frames a caveat or consequence without breaking the page. It renders on the server with no client JavaScript and uses `role="note"`. Posts allow one callout per section, and `type="danger"` belongs on data loss or security warnings.
+
+<Callout type="note" title="Closed registry">
+To add a new interactive widget, put it under `components/blog/mdx/demos/`, export it from `registry.tsx`, and test it in its own commit before referencing it in a post.
+</Callout>
+
+## Sidenotes
+
+Margin notes hold citations and small tangents that readers can skip. On wide screens they sit in the right gutter. On narrow screens, CSS turns each note into a numbered toggle paired with React's server-side `useId()`.<Sidenote>Keep sidenotes under 280 characters. Anything needed to follow the argument belongs in the main column.</Sidenote>
+
+## Diagrams
+
+When boxes and arrows say something faster than a paragraph, put a `flowchart` or `sequenceDiagram` inside a fenced `mermaid` block. Keep it around fifteen nodes or fewer. `remarkMermaid` turns that fence into `<Diagram />` before Shiki runs, and readers without JavaScript still get the raw source in a `<pre>` element.
+
+```mermaid
+flowchart LR
+  Post["MDX post"] --> Remark["remarkMermaid"]
+  Remark --> Shiki["Shiki skips mermaid"]
+  Remark --> Diagram["Diagram client SVG"]
+  Diagram --> Fallback["pre fallback"]
+```
+
+## Interactive demos
+
+`<OfflineQueueDemo />` shows how a local write queue drains when a connection returns. Its wrapper sets `data-mdx-demo`, so `PostWindow` ignores modal navigation shortcuts while focus sits inside the controls. Enqueue a few mutations offline, then reconnect to watch them drain in order.
+
+<OfflineQueueDemo />
