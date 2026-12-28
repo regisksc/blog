@@ -4,9 +4,18 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { SECRET_COMMANDS } from "@/lib/commands/catalog"
 import { Portfolio } from "./portfolio"
 
-const { effectState, triggerDvd } = vi.hoisted(() => ({
+const { effectState, triggerDvd, pushMock } = vi.hoisted(() => ({
   effectState: { dvdPhase: "hidden" as "hidden" | "active" | "exiting" },
   triggerDvd: vi.fn(),
+  pushMock: vi.fn(),
+}))
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: pushMock }),
+}))
+
+vi.mock("@/hooks/use-reduced-motion", () => ({
+  useReducedMotion: () => false,
 }))
 let dvdMountCount = 0
 
@@ -66,6 +75,7 @@ describe("Portfolio commands", () => {
   beforeEach(() => {
     vi.useRealTimers()
     triggerDvd.mockClear()
+    pushMock.mockClear()
     effectState.dvdPhase = "hidden"
     dvdMountCount = 0
   })
@@ -120,5 +130,21 @@ describe("Portfolio commands", () => {
     // render once the boot auto-type completes.
     render(<Portfolio />)
     expect(await screen.findByTestId("about-link", {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+
+  it("exposes a direct link to /blog/ in the footer", () => {
+    render(<Portfolio />)
+    const link = screen.getByRole("link", { name: /~\/blog/ })
+    expect(link.getAttribute("href")).toMatch(/^\/blog\/?$/)
+  })
+
+  it("fades out and navigates to /blog/ when typing blog or its alias", () => {
+    vi.useFakeTimers()
+    const { container } = render(<Portfolio />)
+    run("writing")
+    expect(container.querySelector("[data-portfolio-root]")).toHaveAttribute("data-leaving", "true")
+    expect(pushMock).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(250)
+    expect(pushMock).toHaveBeenCalledWith("/blog/")
   })
 })

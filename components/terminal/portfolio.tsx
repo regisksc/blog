@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useCallback, useEffect, useRef, type ReactNode } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { TerminalInput, type TerminalInputHandle } from "./terminal-input"
 import { SECTION_COMPONENTS } from "../sections/section-map"
 import { RunCommandProvider } from "@/lib/providers/run-command"
@@ -10,16 +12,25 @@ import { DvdOverlay } from "../effects/dvd-overlay"
 import { ScrollbackLog, type LogEntry } from "./scrollback-log"
 import type { Theme, Section } from "@/lib/types"
 import { THEMES } from "@/lib/types"
+import { applySiteTheme, readStoredTheme } from "@/lib/theme"
 import { sectionAliases, type CommandResult } from "@/lib/commands/catalog"
 import { getStaticResponse } from "@/lib/commands/resolver"
 import { useFragmentExplosion } from "@/hooks/use-fragment-explosion"
 import { useEasterEggs } from "@/hooks/use-easter-eggs"
-import { BlogCommand } from "@/components/blog/blog-command"
+import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import type { PublishedSummary } from "@/lib/blog/types"
 
-export function Portfolio({ blogPosts = [] }: { blogPosts?: PublishedSummary[] }) {
+const BLOG_FADE_MS = 240
+
+export function Portfolio({ blogPosts: _blogPosts = [] }: { blogPosts?: PublishedSummary[] }) {
+  const router = useRouter()
+  const reducedMotion = useReducedMotion()
   const [theme, setTheme] = useState<Theme>("green")
   const [isDark, setIsDark] = useState(true)
+  const [themeHydrated, setThemeHydrated] = useState(false)
+  const [isLeavingToBlog, setIsLeavingToBlog] = useState(false)
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const leavingRef = useRef(false)
   const [log, setLog] = useState<LogEntry[]>([])
   const logIdRef = useRef(0)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -45,32 +56,58 @@ export function Portfolio({ blogPosts = [] }: { blogPosts?: PublishedSummary[] }
     transition: "opacity 320ms ease-out",
   })
 
-  // Apply theme + light/dark to <html>.
+  // Hydrate persisted theme/mode after mount so SSR and initial client render match.
   useEffect(() => {
-    const html = document.documentElement
-    html.classList.remove(
-      "theme-green", "theme-amber", "theme-rose", "theme-cyan", "theme-violet",
-      "dark", "light"
-    )
-    html.classList.add(`theme-${theme}`)
-    html.classList.add(isDark ? "dark" : "light")
-  }, [theme, isDark])
+    const stored = readStoredTheme()
+    setTheme(stored.theme)
+    setIsDark(stored.isDark)
+    setThemeHydrated(true)
+  }, [])
+
+  // Apply and persist theme + light/dark on <html> once hydrated.
+  useEffect(() => {
+    if (!themeHydrated) return
+    applySiteTheme(theme, isDark)
+  }, [theme, isDark, themeHydrated])
+
+  // Clean up pending blog transition timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (navTimerRef.current) clearTimeout(navTimerRef.current)
+    }
+  }, [])
+
+  const navigateToBlog = useCallback(() => {
+    if (leavingRef.current) return
+    leavingRef.current = true
+    setIsLeavingToBlog(true)
+    if (reducedMotion) {
+      router.push("/blog/")
+      return
+    }
+    navTimerRef.current = setTimeout(() => {
+      router.push("/blog/")
+    }, BLOG_FADE_MS)
+  }, [reducedMotion, router])
 
   // Render a section as an inline output node for the history stream.
-  const renderSection = useCallback((section: Section): ReactNode => {
-    if (section === "blog") return <BlogCommand posts={blogPosts} />
+  const renderSection = useCallback((section: Exclude<Section, "blog">): ReactNode => {
     const Component = SECTION_COMPONENTS[section]
     return <Component />
-  }, [blogPosts])
+  }, [])
 
   const handleCommand = useCallback((command: string): CommandResult => {
     if (isFragmentingLocked && command !== "shatter") {
       return { success: false, message: "fragment protocol running..." }
     }
 
-    // Section navigation → print the section into the stream.
+    // Section navigation → `blog` transitions cleanly into /blog/; others print inline.
     if (sectionAliases[command]) {
       const section = sectionAliases[command]
+      if (section === "blog") {
+        navigateToBlog()
+        return { success: true, message: "opening ~/blog..." }
+      }
       return { success: true, node: renderSection(section) }
     }
 
@@ -164,7 +201,7 @@ export function Portfolio({ blogPosts = [] }: { blogPosts?: PublishedSummary[] }
       default:
         return { success: false, message: `zsh: command not found: ${command}` }
     }
-  }, [isFragmentingLocked, renderSection, triggerGlitch, triggerMatrix, triggerUpsideDown, triggerDvd, startCycle, stopCycle, triggerFragmentExplosion])
+  }, [isFragmentingLocked, navigateToBlog, renderSection, triggerGlitch, triggerMatrix, triggerUpsideDown, triggerDvd, startCycle, stopCycle, triggerFragmentExplosion])
 
   // Every executed command appends an entry (text or rendered node) to the stream.
   const runCommand = useCallback((command: string, opts?: { hideCommand?: boolean }): { success: boolean; message?: string } => {
@@ -218,9 +255,11 @@ export function Portfolio({ blogPosts = [] }: { blogPosts?: PublishedSummary[] }
   return (
     <div
       data-portfolio-root
+      data-leaving={isLeavingToBlog ? "true" : undefined}
       className={`
         relative h-screen w-screen flex flex-col overflow-hidden
-        transition-colors duration-300
+        transition-opacity duration-250 ease-out motion-reduce:transition-none
+        ${isLeavingToBlog ? "opacity-0" : "opacity-100"}
       `}
     >
       {/* Opaque base fill + animated ASCII field */}
@@ -260,9 +299,30 @@ export function Portfolio({ blogPosts = [] }: { blogPosts?: PublishedSummary[] }
         <TerminalInput ref={inputRef} onCommand={runCommand} disabled={isFragmentingLocked} />
 
         <footer className="border-t border-border">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between">
-            <div className="text-xs text-muted-foreground font-mono">
-              <span className="text-primary">$</span> built with next.js
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 text-xs text-muted-foreground font-mono">
+              <span>
+                <span className="text-primary">$</span> built with next.js
+              </span>
+              <Link
+                href="/blog/"
+                onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) {
+                    return
+                  }
+                  event.preventDefault()
+                  navigateToBlog()
+                }}
+                className="text-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary"
+              >
+                ~/blog ↗
+              </Link>
             </div>
             <div className="flex items-center gap-4 text-xs text-muted-foreground font-mono">
               <span className="hidden sm:inline opacity-60">run &quot;help&quot; to list commands</span>
