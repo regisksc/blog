@@ -1,14 +1,30 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
-import { beforeAll, describe, expect, it, vi } from "vitest"
-import type { PublishedPost } from "@/lib/blog/types"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import type { PublishedSummary } from "@/lib/blog/types"
+
+const navMocks = vi.hoisted(() => ({
+  segments: [] as string[],
+  push: vi.fn(),
+  replace: vi.fn(),
+  back: vi.fn(),
+}))
+
+vi.mock("next/navigation", () => ({
+  useSelectedLayoutSegments: () => navMocks.segments,
+  useRouter: () => ({
+    push: navMocks.push,
+    replace: navMocks.replace,
+    back: navMocks.back,
+  }),
+}))
+
 import { BlogShellProvider, useBlogShell } from "./blog-shell-context"
 import { PostIndex } from "./post-index"
 
 function ShellControls() {
-  const { openPost, openMan, openSlug } = useBlogShell()
+  const { openMan, openSlug } = useBlogShell()
   return (
     <div>
-      <button type="button" onClick={() => openPost("first")}>open-modal</button>
       <button type="button" onClick={() => openMan()}>open-man</button>
       <span data-testid="open-slug">{openSlug ?? ""}</span>
     </div>
@@ -19,7 +35,7 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn()
 })
 
-const posts: PublishedPost[] = [
+const posts: PublishedSummary[] = [
   {
     id: "first",
     slug: "first",
@@ -33,8 +49,6 @@ const posts: PublishedPost[] = [
     authors: ["Regis Kian"],
     toc: [],
     wordCount: 100,
-    body: "First",
-    html: "<p>First</p>",
   },
   {
     id: "second",
@@ -49,12 +63,18 @@ const posts: PublishedPost[] = [
     authors: ["Regis Kian"],
     toc: [],
     wordCount: 150,
-    body: "Second",
-    html: "<p>Second</p>",
   },
 ]
 
 describe("PostIndex keyboard shortcuts", () => {
+  beforeEach(() => {
+    navMocks.segments = []
+    navMocks.push.mockReset()
+    navMocks.replace.mockReset()
+    navMocks.back.mockReset()
+    sessionStorage.clear()
+  })
+
   it("does not intercept t or ? while typing in the search input", () => {
     render(
       <BlogShellProvider posts={posts}>
@@ -89,16 +109,13 @@ describe("PostIndex keyboard shortcuts", () => {
   })
 
   it("ignores index shortcuts while a post modal is open", () => {
+    navMocks.segments = ["first"]
     render(
       <BlogShellProvider posts={posts}>
         <ShellControls />
         <PostIndex />
       </BlogShellProvider>
     )
-
-    act(() => {
-      screen.getByText("open-modal").click()
-    })
 
     for (const key of ["j", "k", "t", "/", "Enter"]) {
       const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })

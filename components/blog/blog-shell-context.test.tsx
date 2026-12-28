@@ -1,10 +1,16 @@
 import { act, render, screen } from "@testing-library/react"
 import { renderToString } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import type { PublishedPost } from "@/lib/blog/types"
+import type { PublishedSummary } from "@/lib/blog/types"
+
+vi.mock("next/navigation", () => ({
+  useSelectedLayoutSegments: () => [],
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+}))
+
 import { BlogShellProvider, useBlogShell } from "./blog-shell-context"
 
-function makePost(slug: string): PublishedPost {
+function makePost(slug: string): PublishedSummary {
   return {
     id: slug,
     slug,
@@ -18,8 +24,6 @@ function makePost(slug: string): PublishedPost {
     authors: ["Regis Kian"],
     toc: [],
     wordCount: 10,
-    body: "Hello",
-    html: "<p>Hello</p>",
   }
 }
 
