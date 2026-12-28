@@ -45,6 +45,23 @@ export function renderPostTemplate(template, { slug, title, now }) {
     .replace("updatedAt: 2026-01-01T09:00:00Z", () => `updatedAt: ${now}`)
 }
 
+/**
+ * Write a newly generated post exclusively so concurrent runs or dangling
+ * symlinks cannot truncate an existing file.
+ * @param {string} target
+ * @param {string} content
+ */
+export function writePostExclusive(target, content) {
+  try {
+    fs.writeFileSync(target, content, { encoding: "utf8", flag: "wx" })
+  } catch (err) {
+    if (err && typeof err === "object" && "code" in err && err.code === "EEXIST") {
+      throw new Error(`${target} already exists`)
+    }
+    throw err
+  }
+}
+
 function main() {
   const slugArg = process.argv[2]
   if (!slugArg) {
@@ -83,12 +100,12 @@ function main() {
   }
 
   const target = path.join(postsDir, `${slug}.md`)
-  if (fs.existsSync(target)) {
-    console.error(`error: ${target} already exists`)
+  try {
+    writePostExclusive(target, rendered)
+  } catch (err) {
+    console.error(`error: ${err instanceof Error ? err.message : String(err)}`)
     process.exit(1)
   }
-
-  fs.writeFileSync(target, rendered, "utf8")
   console.log(`created ${path.relative(repoRoot, target)}`)
 }
 

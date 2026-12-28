@@ -1,6 +1,17 @@
-import { describe, expect, it } from "vitest"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterEach, describe, expect, it } from "vitest"
 import matter from "gray-matter"
-import { renderPostTemplate } from "./new-post.mjs"
+import { renderPostTemplate, writePostExclusive } from "./new-post.mjs"
+
+const tempDirs: string[] = []
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 const TEMPLATE = `---
 slug: my-first-post
@@ -63,5 +74,19 @@ describe("renderPostTemplate", () => {
         now: "2026-12-28T22:00:00Z",
       })
     ).toThrow(/updatedAt: 2026-01-01T09:00:00Z/)
+  })
+})
+
+describe("writePostExclusive", () => {
+  it("writes a new post once and refuses to overwrite an existing file", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "new-post-test-"))
+    tempDirs.push(dir)
+    const target = path.join(dir, "hello.md")
+
+    writePostExclusive(target, "original content")
+    expect(fs.readFileSync(target, "utf8")).toBe("original content")
+
+    expect(() => writePostExclusive(target, "replacement")).toThrow(/already exists/)
+    expect(fs.readFileSync(target, "utf8")).toBe("original content")
   })
 })
