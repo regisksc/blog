@@ -193,6 +193,7 @@ export function AboutSection() {
       {/* Clickable hints — let non-keyboard visitors trigger commands. */}
       <div className="flex flex-wrap gap-x-6 gap-y-2 pt-2 border-t border-border/50 mt-2">
         <CommandLink command="xp" label="see my experience" />
+        <CommandLink command="blog" label="read the blog" />
         <CommandLink command="contact" label="get in touch" />
         <CommandLink command="lab" label="see experiments" />
       </div>

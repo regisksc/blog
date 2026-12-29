@@ -22,7 +22,7 @@ function formatDate(iso?: string): string {
  */
 export function PostIndex() {
   const router = useRouter()
-  const { posts, mode, showMan, markOpenedFromList, isRead } = useBlogShell()
+  const { posts, mode, showMan, commandBarOpen, markOpenedFromList, isRead } = useBlogShell()
   const [query, setQuery] = useState("")
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [selected, setSelected] = useState(0)
@@ -62,7 +62,7 @@ export function PostIndex() {
 
   // Keyboard: j/k select, enter/l open, / filter, t cycle tags, g/G, ? help.
   useEffect(() => {
-    if (mode !== "index" || showMan) return
+    if (mode !== "index" || showMan || commandBarOpen) return
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
       const inInput =
@@ -114,7 +114,7 @@ export function PostIndex() {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [mode, showMan, filtered, selected, activeTag, allTags, markOpenedFromList, router])
+  }, [mode, showMan, commandBarOpen, filtered, selected, activeTag, allTags, markOpenedFromList, router])
 
   // Scroll the selected row into view.
   useEffect(() => {

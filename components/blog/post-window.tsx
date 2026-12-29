@@ -37,14 +37,25 @@ interface PostWindowProps {
 export function PostWindow({ summary, prev, next, source, children }: PostWindowProps) {
   const router = useRouter()
   const reducedMotion = useReducedMotion()
-  const { showMan, closePost, openMan, markRead, savePostScroll, getPostScroll } = useBlogShell()
+  const {
+    showMan,
+    commandBarOpen,
+    zoomPercent,
+    zoomIn,
+    zoomOut,
+    resetZoom,
+    closePost,
+    openMan,
+    markRead,
+    savePostScroll,
+    getPostScroll,
+  } = useBlogShell()
 
   const dialogRef = useRef<HTMLElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const [rawMode, setRawMode] = useState(false)
   const [copied, setCopied] = useState(false)
   const [percent, setPercent] = useState(0)
-  const [titleBarColor, setTitleBarColor] = useState("#00aa00")
 
   // Reset transient state when switching posts via prev/next.
   useEffect(() => {
@@ -84,7 +95,7 @@ export function PostWindow({ summary, prev, next, source, children }: PostWindow
     })
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (showMan) return
+      if (showMan || commandBarOpen) return
       const body = bodyRef.current
       if (event.key === "Escape") {
         event.preventDefault()
@@ -112,6 +123,17 @@ export function PostWindow({ summary, prev, next, source, children }: PostWindow
 
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (isInteractiveTarget(event.target)) return
+      // Let BlogShellProvider handle global zoom and command bar keys.
+      if (
+        event.key === "+" ||
+        event.key === "=" ||
+        event.key === "-" ||
+        event.key === "_" ||
+        event.key === "0" ||
+        event.key === ":"
+      ) {
+        return
+      }
 
       if (event.key === "q" || event.key === "h" || event.key === "ArrowLeft") {
         event.preventDefault()
@@ -184,7 +206,7 @@ export function PostWindow({ summary, prev, next, source, children }: PostWindow
       window.removeEventListener("keydown", handleKeyDown)
       cancelAnimationFrame(raf)
     }
-  }, [summary.slug, showMan, closePost, getPostScroll, markRead, next, prev, openMan, copyLink, router])
+  }, [summary.slug, showMan, commandBarOpen, closePost, getPostScroll, markRead, next, prev, openMan, copyLink, router])
 
   // Scroll position → statusline readout + TUI scrollbar + read marker.
   const onBodyScroll = useCallback(() => {
@@ -196,12 +218,6 @@ export function PostWindow({ summary, prev, next, source, children }: PostWindow
     savePostScroll(summary.slug, body.scrollTop)
     if (pct >= 97) markRead(summary.slug)
   }, [summary.slug, savePostScroll, markRead])
-
-  // Title bar color from the active theme token.
-  useEffect(() => {
-    const primary = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim()
-    setTitleBarColor(primary || "#00aa00")
-  }, [summary.slug])
 
   const activeBlock = Math.round((percent / 100) * SCROLL_BLOCKS)
   const overlayAnimClass = reducedMotion
@@ -224,8 +240,7 @@ export function PostWindow({ summary, prev, next, source, children }: PostWindow
         aria-modal="true"
         aria-labelledby="post-window-title"
         tabIndex={-1}
-        className={`blog-tui-window blog-tui-window-show flex max-h-[92vh] w-[min(112ch,94vw)] flex-col outline-none ${windowAnimClass}`}
-        style={{ backgroundColor: titleBarColor }}
+        className={`blog-tui-window blog-tui-window-show flex max-h-[92vh] w-[min(112ch,94vw)] flex-col bg-primary outline-none ${windowAnimClass}`}
       >
         {/* Titlebar — vim-buffer style: FILENAME, not the duplicated H1 */}
         <header className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-black/20 px-3 py-1 text-black">
@@ -319,7 +334,33 @@ export function PostWindow({ summary, prev, next, source, children }: PostWindow
             ↗ full page
           </Link>
           <span className="flex-1" />
-          <span className="shrink-0 opacity-60">:q / h close</span>
+          <span className="hidden shrink-0 items-center gap-1 sm:inline-flex" role="group" aria-label="Post text zoom">
+            <button
+              type="button"
+              onClick={zoomOut}
+              aria-label="Zoom out"
+              className="px-1 hover:bg-black hover:text-[var(--primary)]"
+            >
+              -
+            </button>
+            <button
+              type="button"
+              onClick={resetZoom}
+              aria-label="Reset zoom"
+              className="hover:bg-black hover:text-[var(--primary)]"
+            >
+              {zoomPercent}%
+            </button>
+            <button
+              type="button"
+              onClick={zoomIn}
+              aria-label="Zoom in"
+              className="px-1 hover:bg-black hover:text-[var(--primary)]"
+            >
+              +
+            </button>
+          </span>
+          <span className="hidden shrink-0 opacity-60 md:inline">:q / h close</span>
         </footer>
       </section>
     </div>

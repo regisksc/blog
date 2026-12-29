@@ -18,6 +18,10 @@ vi.mock("next/navigation", () => ({
   }),
 }))
 
+vi.mock("@/hooks/use-reduced-motion", () => ({
+  useReducedMotion: () => false,
+}))
+
 import { BlogShellProvider, useBlogShell } from "./blog-shell-context"
 import { PostIndex } from "./post-index"
 
